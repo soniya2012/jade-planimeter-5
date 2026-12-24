@@ -39,6 +39,8 @@ export function createInitialState() {
     armTarget: { x: 0, y: 0 },
     wheelAnglePole: 0,
     wheelAngleTracer: 0,
+    wheelSpinVelocity: 0,
+    manualGoal: null, // set when steering tracer via keyboard
   };
 }
 

@@ -36,12 +36,47 @@ const readoutStatus = document.getElementById('readout-status');
 const readoutCell = document.getElementById('readout-cell');
 
 const state = createInitialState();
+const pressedKeys = new Set();
 
 const engine = new Engine(canvas, {
   onUpdate(dt) {
     state.pulsePhase += dt * 3;
-    // Smoothly track pointer or last vertex with the planimeter arm
-    const goal = state.pointerInside
+
+    // Smooth keyboard movement (WASD / Arrow keys)
+    let moveX = 0;
+    let moveY = 0;
+    if (pressedKeys.has('arrowleft') || pressedKeys.has('a')) moveX -= 1;
+    if (pressedKeys.has('arrowright') || pressedKeys.has('d') && pressedKeys.has('shift')) moveX += 1;
+    if (pressedKeys.has('arrowup') || pressedKeys.has('w')) moveY -= 1;
+    if (pressedKeys.has('arrowdown') || pressedKeys.has('s')) moveY += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+      const len = Math.hypot(moveX, moveY);
+      const speed = (pressedKeys.has('shift') ? 380 : 210) / state.camera.zoom;
+      if (!state.manualGoal) {
+        state.manualGoal = { x: state.armTarget.x, y: state.armTarget.y };
+      }
+      state.manualGoal.x += (moveX / len) * speed * dt;
+      state.manualGoal.y += (moveY / len) * speed * dt;
+      state.pointerWorld = state.snapGrid
+        ? snapToGrid(state.manualGoal, GRID.minorSpacing)
+        : { ...state.manualGoal };
+      state.hoveredCell = worldToGridCell(state.manualGoal, COURTYARD);
+      readoutCell.textContent = state.hoveredCell ? state.hoveredCell.label : '—';
+    }
+
+    // Smooth keyboard boundary wheel rotation (Q / R or [ / ])
+    let spinInput = 0;
+    if (pressedKeys.has('q') || pressedKeys.has('[')) spinInput -= 1;
+    if (pressedKeys.has('r') || pressedKeys.has(']')) spinInput += 1;
+    if (spinInput !== 0) {
+      state.wheelSpinVelocity += spinInput * 10 * dt;
+    }
+
+    // Smoothly track keyboard goal, pointer, or last vertex with the planimeter arm
+    const goal = state.manualGoal
+      ? state.manualGoal
+      : state.pointerInside
       ? state.pointerWorld
       : state.vertices.length > 0
       ? state.vertices[state.vertices.length - 1]
@@ -56,8 +91,13 @@ const engine = new Engine(canvas, {
     const dx = state.armTarget.x - prevX;
     const dy = state.armTarget.y - prevY;
     const moved = Math.hypot(dx, dy);
-    state.wheelAngleTracer += (moved * 0.09) + dt * 0.45;
-    state.wheelAnglePole += (moved * 0.03) + dt * 0.25;
+
+    // Apply damping to manual wheel spin velocity
+    state.wheelSpinVelocity *= Math.exp(-4.5 * dt);
+    if (Math.abs(state.wheelSpinVelocity) < 0.001) state.wheelSpinVelocity = 0;
+
+    state.wheelAngleTracer += moved * 0.09 + state.wheelSpinVelocity * dt + dt * 0.18;
+    state.wheelAnglePole += moved * 0.03 + state.wheelSpinVelocity * 0.55 * dt + dt * 0.1;
   },
   onRender(ctx, width, height) {
     renderScene(ctx, width, height, state);
@@ -202,6 +242,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  state.manualGoal = null;
   const { x, y } = getPointerCoords(e);
 
   if (state.isPanning) {
@@ -247,6 +288,11 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    if (e.shiftKey) {
+      // Shift + Scroll smoothly spins the boundary wheels
+      state.wheelSpinVelocity += Math.sign(e.deltaY) * 2.4;
+      return;
+    }
     const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
     state.camera.zoom = Math.min(
       INTERACTION.maxZoom,
@@ -287,12 +333,18 @@ toggleArm.addEventListener('change', (e) => {
   state.showArm = e.target.checked;
 });
 
-// Keyboard Shortcuts
+// Keyboard Shortcuts & Continuous Controls
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
 
   const key = e.key.toLowerCase();
-  if (key === 'd') setMode('draw');
+  pressedKeys.add(key);
+
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+    e.preventDefault();
+  }
+
+  if (key === 'd' && !e.shiftKey) setMode('draw');
   else if (key === 'e') setMode('edit');
   else if (key === 'enter' || key === 'c') closePolygon();
   else if (key === 'escape') clearAll();
@@ -301,6 +353,14 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     undoVertex();
   }
+});
+
+window.addEventListener('keyup', (e) => {
+  pressedKeys.delete(e.key.toLowerCase());
+});
+
+window.addEventListener('blur', () => {
+  pressedKeys.clear();
 });
 
 // Initialize
