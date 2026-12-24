@@ -27,6 +27,7 @@ export function createInitialState() {
 
     // Territory cells & boundary visualization
     territory: { cells: [], edges: [] },
+    invalidPreview: false,
 
     // Display options
     showGrid: true,

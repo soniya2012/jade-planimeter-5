@@ -1,5 +1,6 @@
 import { COURTYARD, GRID, INTERACTION, UNITS } from './config.js';
 import {
+  canClosePolygon,
   computeTerritory,
   distance,
   findNearestVertexIndex,
@@ -7,6 +8,7 @@ import {
   polygonPerimeter,
   snapToGrid,
   worldToGridCell,
+  wouldSelfIntersect,
 } from './geometry.js';
 import { createInitialState, screenToWorld } from './state.js';
 import { Engine } from './engine.js';
@@ -26,6 +28,9 @@ const toggleSnap = document.getElementById('toggle-snap');
 const toggleArm = document.getElementById('toggle-arm');
 
 const hudCoords = document.getElementById('hud-coords');
+const hudHint = document.getElementById('hud-hint');
+const DEFAULT_HINT =
+  'Click to place vertices • Enter or click first point to close • Drag with middle/right mouse to pan';
 const readoutArea = document.getElementById('readout-area');
 const readoutAreaUnit = document.getElementById('readout-area-unit');
 const readoutPerimeter = document.getElementById('readout-perimeter');
@@ -112,11 +117,21 @@ function getPointerCoords(event) {
   };
 }
 
+function setHint(message, isError = false) {
+  if (!hudHint) return;
+  hudHint.textContent = message;
+  hudHint.style.color = isError ? '#f87171' : '';
+}
+
 function updatePointerWorld(sx, sy) {
   state.pointerScreen = { x: sx, y: sy };
   const raw = screenToWorld(state, sx, sy, engine.width, engine.height);
   state.pointerWorld = state.snapGrid ? snapToGrid(raw, GRID.minorSpacing) : raw;
   state.hoveredCell = worldToGridCell(raw, COURTYARD);
+  state.invalidPreview =
+    state.mode === 'draw' &&
+    !state.closed &&
+    wouldSelfIntersect(state.vertices, state.pointerWorld);
 
   const u = UNITS[state.unit];
   const ux = state.pointerWorld.x / u.pxPerUnit;
@@ -155,10 +170,15 @@ function setMode(mode) {
 }
 
 function closePolygon() {
-  if (state.vertices.length >= 3) {
-    state.closed = true;
-    updateReadouts();
+  const check = canClosePolygon(state.vertices);
+  if (!check.ok) {
+    setHint(check.reason, true);
+    return;
   }
+  state.closed = true;
+  state.invalidPreview = false;
+  setHint('Boundary closed • Switch to Edit (E) to adjust vertices', false);
+  updateReadouts();
 }
 
 function undoVertex() {
@@ -237,7 +257,23 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  // Prevent duplicate adjacent vertex
+  if (
+    state.vertices.length > 0 &&
+    distance(state.pointerWorld, state.vertices[state.vertices.length - 1]) < 4
+  ) {
+    setHint('Point is too close to the previous vertex', true);
+    return;
+  }
+
+  // Prevent self-intersecting boundary path
+  if (wouldSelfIntersect(state.vertices, state.pointerWorld)) {
+    setHint('Invalid path: edges cannot cross each other', true);
+    return;
+  }
+
   state.vertices.push({ x: state.pointerWorld.x, y: state.pointerWorld.y });
+  setHint(DEFAULT_HINT, false);
   updateReadouts();
 });
 

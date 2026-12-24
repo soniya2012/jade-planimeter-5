@@ -84,6 +84,78 @@ export function snapToGrid(point, step) {
   };
 }
 
+function orient(a, b, c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function onSegment(a, b, p) {
+  return (
+    Math.min(a.x, b.x) - 1e-6 <= p.x &&
+    p.x <= Math.max(a.x, b.x) + 1e-6 &&
+    Math.min(a.y, b.y) - 1e-6 <= p.y &&
+    p.y <= Math.max(a.y, b.y) + 1e-6
+  );
+}
+
+/**
+ * Returns true if segment (a, b) intersects segment (c, d).
+ */
+export function segmentsIntersect(a, b, c, d) {
+  const o1 = orient(a, b, c);
+  const o2 = orient(a, b, d);
+  const o3 = orient(c, d, a);
+  const o4 = orient(c, d, b);
+
+  if (o1 * o2 < -1e-6 && o3 * o4 < -1e-6) return true;
+  if (Math.abs(o1) <= 1e-6 && onSegment(a, b, c)) return true;
+  if (Math.abs(o2) <= 1e-6 && onSegment(a, b, d)) return true;
+  if (Math.abs(o3) <= 1e-6 && onSegment(c, d, a)) return true;
+  if (Math.abs(o4) <= 1e-6 && onSegment(c, d, b)) return true;
+  return false;
+}
+
+/**
+ * Returns true if adding a new segment from the last vertex to candidate
+ * would intersect any existing non-adjacent edge.
+ */
+export function wouldSelfIntersect(vertices, candidate) {
+  const n = vertices.length;
+  if (n < 3) return false;
+  const last = vertices[n - 1];
+
+  // Check against edges [0..1], ..., [n-3..n-2] (skip adjacent edge [n-2..n-1])
+  for (let i = 0; i < n - 2; i++) {
+    if (segmentsIntersect(last, candidate, vertices[i], vertices[i + 1])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Checks whether closing the polygon back to vertices[0] forms a valid simple polygon.
+ */
+export function canClosePolygon(vertices) {
+  const n = vertices.length;
+  if (n < 3) return { ok: false, reason: 'Need at least 3 vertices to close' };
+
+  const last = vertices[n - 1];
+  const first = vertices[0];
+
+  // Closing edge [last -> first] must not intersect non-adjacent edges [1..2] .. [n-3..n-2]
+  for (let i = 1; i < n - 2; i++) {
+    if (segmentsIntersect(last, first, vertices[i], vertices[i + 1])) {
+      return { ok: false, reason: 'Closing edge would cross an existing boundary' };
+    }
+  }
+
+  if (polygonArea(vertices) < 10) {
+    return { ok: false, reason: 'Polygon area is too small or collinear' };
+  }
+
+  return { ok: true, reason: '' };
+}
+
 /**
  * Ray-casting point-in-polygon check.
  */

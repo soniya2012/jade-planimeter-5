@@ -462,8 +462,8 @@ function drawRubberBand(ctx, state) {
   const last = pts[pts.length - 1];
   ctx.save();
   ctx.setLineDash([6 / state.camera.zoom, 6 / state.camera.zoom]);
-  ctx.strokeStyle = COLORS.rubberBand;
-  ctx.lineWidth = 1.5 / state.camera.zoom;
+  ctx.strokeStyle = state.invalidPreview ? '#f87171' : COLORS.rubberBand;
+  ctx.lineWidth = (state.invalidPreview ? 2.2 : 1.5) / state.camera.zoom;
   ctx.beginPath();
   ctx.moveTo(last.x, last.y);
   ctx.lineTo(state.pointerWorld.x, state.pointerWorld.y);
