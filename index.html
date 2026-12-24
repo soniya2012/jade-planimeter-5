@@ -57,6 +57,25 @@
           <span class="metric-unit" id="readout-perimeter-unit">cm</span>
         </div>
 
+        <div class="metric-card target-card">
+          <div class="target-header">
+            <span class="metric-label">Target Area</span>
+            <span class="validation-badge" id="validation-badge">Waiting</span>
+          </div>
+          <div class="target-input-row">
+            <input
+              type="number"
+              id="target-area-input"
+              min="0.1"
+              step="0.5"
+              value="12"
+              aria-label="Target area"
+            />
+            <span class="metric-unit" id="target-area-unit">cm²</span>
+          </div>
+          <span class="target-delta" id="target-delta">±5% tolerance</span>
+        </div>
+
         <div class="metric-grid">
           <div class="mini-stat">
             <span class="mini-label">Vertices</span>

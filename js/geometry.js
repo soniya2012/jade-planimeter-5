@@ -21,6 +21,29 @@ export function polygonArea(points) {
   return Math.abs(signedArea(points));
 }
 
+/**
+ * Validates a measured area (from the shoelace formula) against a target area.
+ */
+export function validateAreaAgainstTarget(actualArea, targetArea, toleranceRatio = 0.05) {
+  if (!Number.isFinite(targetArea) || targetArea <= 0) {
+    return { status: 'none', delta: 0, pctError: 0, matched: false };
+  }
+  const delta = actualArea - targetArea;
+  const pctError = Math.abs(delta) / targetArea;
+  if (actualArea <= 0) {
+    return { status: 'waiting', delta, pctError, matched: false };
+  }
+  if (pctError <= toleranceRatio) {
+    return { status: 'match', delta, pctError, matched: true };
+  }
+  return {
+    status: delta < 0 ? 'under' : 'over',
+    delta,
+    pctError,
+    matched: false,
+  };
+}
+
 export function polygonPerimeter(points, closed = false) {
   if (points.length < 2) return 0;
   let total = 0;

@@ -255,6 +255,62 @@ body {
   font-family: var(--font-mono);
 }
 
+.target-card {
+  gap: 8px;
+}
+
+.target-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.target-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.target-input-row input {
+  width: 100%;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+}
+
+.target-delta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.validation-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(147, 181, 168, 0.14);
+  color: var(--text-muted);
+}
+
+.validation-badge.match {
+  background: rgba(16, 185, 129, 0.25);
+  color: var(--jade-300);
+}
+
+.validation-badge.under,
+.validation-badge.over {
+  background: rgba(251, 191, 36, 0.2);
+  color: var(--amber);
+}
+
 .metric-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

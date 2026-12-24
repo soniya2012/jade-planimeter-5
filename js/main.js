@@ -7,6 +7,7 @@ import {
   polygonArea,
   polygonPerimeter,
   snapToGrid,
+  validateAreaAgainstTarget,
   worldToGridCell,
   wouldSelfIntersect,
 } from './geometry.js';
@@ -39,6 +40,10 @@ const readoutVertices = document.getElementById('readout-vertices');
 const readoutCells = document.getElementById('readout-cells');
 const readoutStatus = document.getElementById('readout-status');
 const readoutCell = document.getElementById('readout-cell');
+const targetAreaInput = document.getElementById('target-area-input');
+const targetAreaUnit = document.getElementById('target-area-unit');
+const targetDelta = document.getElementById('target-delta');
+const validationBadge = document.getElementById('validation-badge');
 
 const state = createInitialState();
 const pressedKeys = new Set();
@@ -160,6 +165,27 @@ function updateReadouts() {
   readoutVertices.textContent = String(state.vertices.length);
   readoutCells.textContent = String(state.territory.cells.length);
   readoutStatus.textContent = state.closed ? 'Closed' : 'Open';
+
+  // Target area validation (shoelace area vs target, ±5% tolerance)
+  const targetVal = parseFloat(targetAreaInput.value);
+  targetAreaUnit.textContent = u.areaLabel;
+  const result = validateAreaAgainstTarget(areaVal, targetVal, 0.05);
+
+  validationBadge.className = 'validation-badge';
+  if (result.status === 'match') {
+    validationBadge.textContent = 'Match';
+    validationBadge.classList.add('match');
+    const sign = result.delta >= 0 ? '+' : '';
+    targetDelta.textContent = `Δ ${sign}${result.delta.toFixed(2)} ${u.areaLabel} (${(result.pctError * 100).toFixed(1)}%)`;
+  } else if (result.status === 'under' || result.status === 'over') {
+    validationBadge.textContent = result.status === 'under' ? 'Under' : 'Over';
+    validationBadge.classList.add(result.status);
+    const sign = result.delta >= 0 ? '+' : '';
+    targetDelta.textContent = `Δ ${sign}${result.delta.toFixed(2)} ${u.areaLabel} (${(result.pctError * 100).toFixed(1)}%)`;
+  } else {
+    validationBadge.textContent = 'Waiting';
+    targetDelta.textContent = '±5% tolerance';
+  }
 }
 
 function setMode(mode) {
@@ -350,6 +376,10 @@ btnResetView.addEventListener('click', resetView);
 
 unitSelect.addEventListener('change', (e) => {
   state.unit = e.target.value;
+  updateReadouts();
+});
+
+targetAreaInput.addEventListener('input', () => {
   updateReadouts();
 });
 
