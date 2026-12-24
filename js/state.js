@@ -1,0 +1,50 @@
+export function createInitialState() {
+  return {
+    mode: 'draw', // 'draw' | 'edit'
+    unit: 'cm',
+    vertices: [],
+    closed: false,
+
+    // Camera (world-to-screen transform)
+    camera: {
+      x: 0,
+      y: 0,
+      zoom: 1,
+    },
+
+    // Pointer state
+    pointerScreen: { x: 0, y: 0 },
+    pointerWorld: { x: 0, y: 0 },
+    pointerInside: false,
+
+    // Interaction state
+    hoveredVertex: -1,
+    dragVertex: -1,
+    isPanning: false,
+    panStartScreen: { x: 0, y: 0 },
+    panStartCamera: { x: 0, y: 0 },
+
+    // Display options
+    showGrid: true,
+    snapGrid: false,
+    showArm: true,
+
+    // Smooth visual state driven by game loop
+    pulsePhase: 0,
+    armTarget: { x: 0, y: 0 },
+  };
+}
+
+export function screenToWorld(state, sx, sy, viewWidth, viewHeight) {
+  return {
+    x: (sx - viewWidth * 0.5) / state.camera.zoom + state.camera.x,
+    y: (sy - viewHeight * 0.5) / state.camera.zoom + state.camera.y,
+  };
+}
+
+export function worldToScreen(state, wx, wy, viewWidth, viewHeight) {
+  return {
+    x: (wx - state.camera.x) * state.camera.zoom + viewWidth * 0.5,
+    y: (wy - state.camera.y) * state.camera.zoom + viewHeight * 0.5,
+  };
+}

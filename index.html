@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jade Planimeter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>Jade Planimeter</h1>
+          <p class="subtitle">Interactive area &amp; perimeter drafting instrument</p>
+        </div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Planimeter controls">
+        <button id="btn-mode-draw" class="btn active" title="Draw vertices (D)">Draw</button>
+        <button id="btn-mode-edit" class="btn" title="Move vertices (E)">Edit</button>
+        <span class="divider"></span>
+        <button id="btn-close" class="btn" title="Close polygon (Enter / C)">Close</button>
+        <button id="btn-undo" class="btn" title="Undo last vertex (Ctrl+Z)">Undo</button>
+        <button id="btn-clear" class="btn btn-danger" title="Clear canvas (Esc)">Clear</button>
+        <span class="divider"></span>
+        <label class="select-wrap" title="Display units">
+          <span>Units</span>
+          <select id="unit-select">
+            <option value="px">px</option>
+            <option value="cm" selected>cm</option>
+            <option value="m">m</option>
+          </select>
+        </label>
+        <button id="btn-reset-view" class="btn" title="Reset view (0)">Reset View</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="canvas-stage" aria-label="Planimeter drafting canvas">
+        <canvas id="planimeter-canvas"></canvas>
+        <div class="hud-chip hud-coords" id="hud-coords">x: 0.00 &nbsp; y: 0.00</div>
+        <div class="hud-chip hud-hint" id="hud-hint">Click to place vertices &bull; Enter or click first point to close &bull; Drag with middle/right mouse to pan</div>
+      </section>
+
+      <aside class="readout-panel" aria-label="Measurements">
+        <div class="metric-card primary">
+          <span class="metric-label">Area</span>
+          <span class="metric-value" id="readout-area">0.00</span>
+          <span class="metric-unit" id="readout-area-unit">cm²</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">Perimeter</span>
+          <span class="metric-value" id="readout-perimeter">0.00</span>
+          <span class="metric-unit" id="readout-perimeter-unit">cm</span>
+        </div>
+
+        <div class="metric-grid">
+          <div class="mini-stat">
+            <span class="mini-label">Vertices</span>
+            <span class="mini-value" id="readout-vertices">0</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Status</span>
+            <span class="mini-value" id="readout-status">Open</span>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2>Options</h2>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-grid" checked />
+            <span>Show grid</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-snap" />
+            <span>Snap to grid</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-arm" checked />
+            <span>Show planimeter arm</span>
+          </label>
+        </div>
+
+        <div class="panel-section">
+          <h2>Shortcuts</h2>
+          <ul class="shortcut-list">
+            <li><kbd>D</kbd> Draw mode</li>
+            <li><kbd>E</kbd> Edit mode</li>
+            <li><kbd>Enter</kbd> Close shape</li>
+            <li><kbd>Ctrl+Z</kbd> Undo vertex</li>
+            <li><kbd>Scroll</kbd> Zoom</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
