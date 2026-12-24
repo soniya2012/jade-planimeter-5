@@ -19,15 +19,20 @@ export function createInitialState() {
 
     // Interaction state
     hoveredVertex: -1,
+    hoveredCell: null,
     dragVertex: -1,
     isPanning: false,
     panStartScreen: { x: 0, y: 0 },
     panStartCamera: { x: 0, y: 0 },
 
+    // Territory cells & boundary visualization
+    territory: { cells: [], edges: [] },
+
     // Display options
     showGrid: true,
     snapGrid: false,
     showArm: true,
+    showTerritory: true,
 
     // Smooth visual state driven by game loop
     pulsePhase: 0,

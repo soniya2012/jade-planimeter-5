@@ -48,6 +48,14 @@ export const GRID = {
   majorEvery: 5,
 };
 
+export const COURTYARD = {
+  startX: -360,
+  startY: -200,
+  cols: 18,
+  rows: 10,
+  tile: GRID.minorSpacing * 2, // 40px jade tiles
+};
+
 export const INTERACTION = {
   vertexRadius: 6,
   hitRadius: 12,

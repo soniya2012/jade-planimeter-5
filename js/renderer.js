@@ -1,5 +1,5 @@
-import { COLORS, GRID, INTERACTION } from './config.js';
-import { polygonCentroid, solveTwoBoneIK } from './geometry.js';
+import { COLORS, COURTYARD, GRID, INTERACTION } from './config.js';
+import { columnLabel, polygonCentroid, solveTwoBoneIK } from './geometry.js';
 
 export function renderScene(ctx, width, height, state) {
   ctx.clearRect(0, 0, width, height);
@@ -16,8 +16,21 @@ export function renderScene(ctx, width, height, state) {
   drawStonePlatforms(ctx, state);
   drawJadeTiles(ctx, state);
 
+  if (state.showTerritory && state.closed && state.territory.cells.length > 0) {
+    drawTerritoryCells(ctx, state.territory);
+  }
+
   if (state.showGrid) {
     drawGrid(ctx, width, height, state);
+    drawGridCoordinates(ctx, state);
+  }
+
+  if (state.pointerInside && state.hoveredCell && !state.isPanning) {
+    drawHoveredCell(ctx, state.hoveredCell, state.pulsePhase);
+  }
+
+  if (state.showTerritory && state.closed && state.territory.edges.length > 0) {
+    drawTerritoryBoundary(ctx, state.territory, state.pulsePhase);
   }
 
   // Ornate garden accents around the terrace perimeter
@@ -207,6 +220,84 @@ function drawJadeTiles(ctx) {
   ctx.strokeStyle = COLORS.goldSoft;
   ctx.lineWidth = 2;
   ctx.strokeRect(startX, startY, cols * tile, rows * tile);
+}
+
+function drawGridCoordinates(ctx, state) {
+  const { startX, startY, cols, rows, tile } = COURTYARD;
+  ctx.save();
+  ctx.font = '600 10px "JetBrains Mono", Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (let c = 0; c < cols; c++) {
+    const isActive = state.hoveredCell && state.hoveredCell.col === c;
+    ctx.fillStyle = isActive ? COLORS.vertexHover : 'rgba(212, 175, 55, 0.72)';
+    const x = startX + (c + 0.5) * tile;
+    ctx.fillText(columnLabel(c), x, startY - 12);
+    ctx.fillText(columnLabel(c), x, startY + rows * tile + 12);
+  }
+
+  for (let r = 0; r < rows; r++) {
+    const isActive = state.hoveredCell && state.hoveredCell.row === r;
+    ctx.fillStyle = isActive ? COLORS.vertexHover : 'rgba(212, 175, 55, 0.72)';
+    const y = startY + (r + 0.5) * tile;
+    ctx.fillText(String(r + 1), startX - 14, y);
+    ctx.fillText(String(r + 1), startX + cols * tile + 14, y);
+  }
+  ctx.restore();
+}
+
+function drawHoveredCell(ctx, cell, pulsePhase) {
+  const { startX, startY, tile } = COURTYARD;
+  const x = startX + cell.col * tile;
+  const y = startY + cell.row * tile;
+  const pulse = 0.65 + Math.sin(pulsePhase * 1.4) * 0.25;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+  ctx.fillRect(x, y, tile, tile);
+
+  ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
+  ctx.restore();
+}
+
+function drawTerritoryCells(ctx, territory) {
+  const { startX, startY, tile } = COURTYARD;
+  ctx.save();
+  for (const { col, row } of territory.cells) {
+    const x = startX + col * tile;
+    const y = startY + row * tile;
+
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
+    ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+
+    // Subtle inner jade seal dot
+    ctx.fillStyle = 'rgba(110, 231, 183, 0.55)';
+    ctx.beginPath();
+    ctx.arc(x + tile * 0.5, y + tile * 0.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawTerritoryBoundary(ctx, territory, pulsePhase) {
+  const glow = 0.72 + Math.sin(pulsePhase * 1.2) * 0.18;
+  ctx.save();
+  ctx.strokeStyle = `rgba(212, 175, 55, ${glow.toFixed(2)})`;
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'square';
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.45)';
+  ctx.shadowBlur = 10;
+
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of territory.edges) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawBalustrades(ctx) {

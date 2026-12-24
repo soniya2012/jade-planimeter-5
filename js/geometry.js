@@ -85,6 +85,81 @@ export function snapToGrid(point, step) {
 }
 
 /**
+ * Ray-casting point-in-polygon check.
+ */
+export function pointInPolygon(point, polygon) {
+  if (polygon.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].x;
+    const yi = polygon[i].y;
+    const xj = polygon[j].x;
+    const yj = polygon[j].y;
+
+    const intersect =
+      yi > point.y !== yj > point.y &&
+      point.x < ((xj - xi) * (point.y - yi)) / (yj - yi || 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+export function columnLabel(colIndex) {
+  return String.fromCharCode(65 + colIndex);
+}
+
+/**
+ * Returns grid cell coordinates within the courtyard if point is inside.
+ */
+export function worldToGridCell(point, gridBounds) {
+  const col = Math.floor((point.x - gridBounds.startX) / gridBounds.tile);
+  const row = Math.floor((point.y - gridBounds.startY) / gridBounds.tile);
+  if (col < 0 || col >= gridBounds.cols || row < 0 || row >= gridBounds.rows) {
+    return null;
+  }
+  return { col, row, label: `${columnLabel(col)}${row + 1}` };
+}
+
+/**
+ * Computes territory cells enclosed by a closed polygon and their outer boundary edges.
+ */
+export function computeTerritory(polygon, gridBounds) {
+  const cellSet = new Set();
+  const cells = [];
+
+  if (polygon.length < 3) {
+    return { cells, edges: [] };
+  }
+
+  for (let r = 0; r < gridBounds.rows; r++) {
+    for (let c = 0; c < gridBounds.cols; c++) {
+      const center = {
+        x: gridBounds.startX + (c + 0.5) * gridBounds.tile,
+        y: gridBounds.startY + (r + 0.5) * gridBounds.tile,
+      };
+      if (pointInPolygon(center, polygon)) {
+        const key = `${c},${r}`;
+        cellSet.add(key);
+        cells.push({ col: c, row: r, key });
+      }
+    }
+  }
+
+  const edges = [];
+  const t = gridBounds.tile;
+  for (const { col, row } of cells) {
+    const x = gridBounds.startX + col * t;
+    const y = gridBounds.startY + row * t;
+    if (!cellSet.has(`${col},${row - 1}`)) edges.push([x, y, x + t, y]); // top
+    if (!cellSet.has(`${col + 1},${row}`)) edges.push([x + t, y, x + t, y + t]); // right
+    if (!cellSet.has(`${col},${row + 1}`)) edges.push([x, y + t, x + t, y + t]); // bottom
+    if (!cellSet.has(`${col - 1},${row}`)) edges.push([x, y, x, y + t]); // left
+  }
+
+  return { cells, edges };
+}
+
+/**
  * Simple 2-bone inverse kinematics for the decorative polar planimeter arm.
  */
 export function solveTwoBoneIK(root, target, len1, len2, bendDir = 1) {

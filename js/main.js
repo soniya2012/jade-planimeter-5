@@ -1,10 +1,12 @@
-import { GRID, INTERACTION, UNITS } from './config.js';
+import { COURTYARD, GRID, INTERACTION, UNITS } from './config.js';
 import {
+  computeTerritory,
   distance,
   findNearestVertexIndex,
   polygonArea,
   polygonPerimeter,
   snapToGrid,
+  worldToGridCell,
 } from './geometry.js';
 import { createInitialState, screenToWorld } from './state.js';
 import { Engine } from './engine.js';
@@ -19,6 +21,7 @@ const btnClear = document.getElementById('btn-clear');
 const btnResetView = document.getElementById('btn-reset-view');
 const unitSelect = document.getElementById('unit-select');
 const toggleGrid = document.getElementById('toggle-grid');
+const toggleTerritory = document.getElementById('toggle-territory');
 const toggleSnap = document.getElementById('toggle-snap');
 const toggleArm = document.getElementById('toggle-arm');
 
@@ -28,7 +31,9 @@ const readoutAreaUnit = document.getElementById('readout-area-unit');
 const readoutPerimeter = document.getElementById('readout-perimeter');
 const readoutPerimeterUnit = document.getElementById('readout-perimeter-unit');
 const readoutVertices = document.getElementById('readout-vertices');
+const readoutCells = document.getElementById('readout-cells');
 const readoutStatus = document.getElementById('readout-status');
+const readoutCell = document.getElementById('readout-cell');
 
 const state = createInitialState();
 
@@ -63,17 +68,24 @@ function updatePointerWorld(sx, sy) {
   state.pointerScreen = { x: sx, y: sy };
   const raw = screenToWorld(state, sx, sy, engine.width, engine.height);
   state.pointerWorld = state.snapGrid ? snapToGrid(raw, GRID.minorSpacing) : raw;
+  state.hoveredCell = worldToGridCell(raw, COURTYARD);
 
   const u = UNITS[state.unit];
   const ux = state.pointerWorld.x / u.pxPerUnit;
   const uy = -state.pointerWorld.y / u.pxPerUnit;
-  hudCoords.textContent = `x: ${ux.toFixed(2)}  y: ${uy.toFixed(2)} ${u.label}`;
+  const cellText = state.hoveredCell ? `  [${state.hoveredCell.label}]` : '';
+  hudCoords.textContent = `x: ${ux.toFixed(2)}  y: ${uy.toFixed(2)} ${u.label}${cellText}`;
+  readoutCell.textContent = state.hoveredCell ? state.hoveredCell.label : '—';
 }
 
 function updateReadouts() {
   const u = UNITS[state.unit];
   const areaPx = state.closed ? polygonArea(state.vertices) : 0;
   const perimPx = polygonPerimeter(state.vertices, state.closed);
+
+  state.territory = state.closed
+    ? computeTerritory(state.vertices, COURTYARD)
+    : { cells: [], edges: [] };
 
   const areaVal = areaPx / (u.pxPerUnit * u.pxPerUnit);
   const perimVal = perimPx / u.pxPerUnit;
@@ -83,6 +95,7 @@ function updateReadouts() {
   readoutPerimeter.textContent = perimVal.toFixed(2);
   readoutPerimeterUnit.textContent = u.label;
   readoutVertices.textContent = String(state.vertices.length);
+  readoutCells.textContent = String(state.territory.cells.length);
   readoutStatus.textContent = state.closed ? 'Closed' : 'Open';
 }
 
@@ -252,6 +265,10 @@ unitSelect.addEventListener('change', (e) => {
 
 toggleGrid.addEventListener('change', (e) => {
   state.showGrid = e.target.checked;
+});
+
+toggleTerritory.addEventListener('change', (e) => {
+  state.showTerritory = e.target.checked;
 });
 
 toggleSnap.addEventListener('change', (e) => {
