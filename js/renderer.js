@@ -4,19 +4,27 @@ import { polygonCentroid, solveTwoBoneIK } from './geometry.js';
 export function renderScene(ctx, width, height, state) {
   ctx.clearRect(0, 0, width, height);
 
-  // Background fill
-  ctx.fillStyle = COLORS.background;
-  ctx.fillRect(0, 0, width, height);
+  // Decorative imperial backdrop (screen-space for rich depth & parallax)
+  drawImperialBackdrop(ctx, width, height, state);
 
   ctx.save();
   ctx.translate(width * 0.5, height * 0.5);
   ctx.scale(state.camera.zoom, state.camera.zoom);
   ctx.translate(-state.camera.x, -state.camera.y);
 
+  // Tiered stone terrace platforms & jade courtyard floor
+  drawStonePlatforms(ctx, state);
+  drawJadeTiles(ctx, state);
+
   if (state.showGrid) {
     drawGrid(ctx, width, height, state);
   }
 
+  // Ornate garden accents around the terrace perimeter
+  drawBalustrades(ctx);
+  drawLanterns(ctx, state.pulsePhase);
+
+  // Measurement overlays
   drawPolygon(ctx, state);
   drawRubberBand(ctx, state);
   drawVertices(ctx, state);
@@ -28,9 +36,258 @@ export function renderScene(ctx, width, height, state) {
 
   ctx.restore();
 
+  // Foreground drifting blossom petals
+  drawBlossomPetals(ctx, width, height, state.pulsePhase);
+
   if (state.pointerInside && state.mode === 'draw' && !state.isPanning) {
     drawCrosshair(ctx, width, height, state.pointerScreen);
   }
+}
+
+function drawImperialBackdrop(ctx, width, height, state) {
+  const sky = ctx.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, COLORS.skyTop);
+  sky.addColorStop(0.48, COLORS.skyMid);
+  sky.addColorStop(1, COLORS.skyHorizon);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, height);
+
+  // Soft moon glow in upper center-right
+  const moonX = width * 0.72;
+  const moonY = height * 0.18;
+  const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 150);
+  moonGlow.addColorStop(0, 'rgba(236, 253, 245, 0.28)');
+  moonGlow.addColorStop(0.35, 'rgba(110, 231, 183, 0.09)');
+  moonGlow.addColorStop(1, 'rgba(110, 231, 183, 0)');
+  ctx.fillStyle = moonGlow;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 150, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(236, 253, 245, 0.22)';
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Distant mountain silhouettes with subtle camera parallax
+  const px = state.camera.x * 0.08;
+  ctx.fillStyle = COLORS.mountainFar;
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, height * 0.36);
+  ctx.quadraticCurveTo(width * 0.18 - px, height * 0.16, width * 0.38 - px, height * 0.34);
+  ctx.quadraticCurveTo(width * 0.62 - px, height * 0.2, width * 0.82 - px, height * 0.35);
+  ctx.quadraticCurveTo(width * 0.94 - px, height * 0.24, width, height * 0.32);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Near misty ridge & distant pagoda roofline
+  const px2 = state.camera.x * 0.14;
+  ctx.fillStyle = COLORS.mountainNear;
+  ctx.beginPath();
+  ctx.moveTo(0, height);
+  ctx.lineTo(0, height * 0.5);
+  ctx.quadraticCurveTo(width * 0.24 - px2, height * 0.36, width * 0.52 - px2, height * 0.48);
+  ctx.quadraticCurveTo(width * 0.78 - px2, height * 0.34, width, height * 0.46);
+  ctx.lineTo(width, height);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle decorative pagoda silhouette on the far left ridge
+  drawPagodaSilhouette(ctx, width * 0.16 - px2, height * 0.41, 0.8);
+}
+
+function drawPagodaSilhouette(ctx, x, y, scale) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#081714';
+
+  // Three tiered curved eaves
+  for (let i = 0; i < 3; i++) {
+    const w = 52 - i * 10;
+    const tierY = -i * 22;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.7, tierY);
+    ctx.quadraticCurveTo(0, tierY - 8, w * 0.7, tierY);
+    ctx.lineTo(w, tierY - 12);
+    ctx.quadraticCurveTo(0, tierY - 4, -w, tierY - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-w * 0.38, tierY - 18, w * 0.76, 18);
+  }
+  // Spire
+  ctx.fillRect(-2, -88, 4, 28);
+  ctx.restore();
+}
+
+function drawStonePlatforms(ctx) {
+  // Outer carved stone terrace platform
+  drawStoneSlab(ctx, -460, -290, 920, 580, 18);
+  // Middle stepped stone border
+  drawStoneSlab(ctx, -420, -255, 840, 510, 12);
+  // Inner raised courtyard foundation
+  drawStoneSlab(ctx, -380, -220, 760, 440, 6);
+}
+
+function drawStoneSlab(ctx, x, y, w, h, radius) {
+  // Drop shadow
+  ctx.fillStyle = COLORS.stoneShadow;
+  roundRect(ctx, x + 8, y + 12, w, h, radius);
+  ctx.fill();
+
+  // Stone body gradient
+  const grad = ctx.createLinearGradient(x, y, x, y + h);
+  grad.addColorStop(0, COLORS.stoneLight);
+  grad.addColorStop(0.5, COLORS.stoneBase);
+  grad.addColorStop(1, COLORS.stoneDark);
+  ctx.fillStyle = grad;
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fill();
+
+  // Chiseled bevel rim
+  ctx.strokeStyle = COLORS.stoneEdge;
+  ctx.lineWidth = 2;
+  roundRect(ctx, x + 1, y + 1, w - 2, h - 2, radius);
+  ctx.stroke();
+
+  // Subtle carved stone mortar lines along the slab perimeter
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let mx = x + 60; mx < x + w - 40; mx += 80) {
+    ctx.moveTo(mx, y);
+    ctx.lineTo(mx, y + 14);
+    ctx.moveTo(mx, y + h - 14);
+    ctx.lineTo(mx, y + h);
+  }
+  ctx.stroke();
+}
+
+function drawJadeTiles(ctx) {
+  const startX = -360;
+  const startY = -200;
+  const cols = 18;
+  const rows = 10;
+  const tile = GRID.minorSpacing * 2; // 40px world units
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = startX + c * tile;
+      const ty = startY + r * tile;
+      const isAlt = (r + c) % 2 === 0;
+
+      ctx.fillStyle = isAlt ? COLORS.jadeTileA : COLORS.jadeTileB;
+      ctx.fillRect(tx, ty, tile, tile);
+
+      // Subtle glossy bevel inside each jade tile
+      ctx.strokeStyle = COLORS.jadeTileHighlight;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 2, ty + 2, tile - 4, tile - 4);
+
+      // Delicate gold diamond inlay every second alternating tile
+      if ((r + c) % 4 === 0) {
+        const cx = tx + tile * 0.5;
+        const cy = ty + tile * 0.5;
+        const d = 5;
+        ctx.strokeStyle = COLORS.jadeTileInlay;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - d);
+        ctx.lineTo(cx + d, cy);
+        ctx.lineTo(cx, cy + d);
+        ctx.lineTo(cx - d, cy);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Gold-rimmed courtyard border
+  ctx.strokeStyle = COLORS.goldSoft;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(startX, startY, cols * tile, rows * tile);
+}
+
+function drawBalustrades(ctx) {
+  const posts = [
+    [-420, -255], [0, -255], [420, -255],
+    [-420, 255], [0, 255], [420, 255],
+    [-420, 0], [420, 0],
+  ];
+
+  for (const [px, py] of posts) {
+    ctx.fillStyle = COLORS.stoneLight;
+    ctx.strokeStyle = COLORS.goldSoft;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Jade finial center
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLanterns(ctx, pulsePhase) {
+  const corners = [
+    [-440, -275], [440, -275],
+    [-440, 275], [440, 275],
+  ];
+  const flicker = 0.85 + Math.sin(pulsePhase * 0.8) * 0.15;
+
+  for (const [lx, ly] of corners) {
+    const r = 48 * flicker;
+    const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
+    glow.addColorStop(0, COLORS.lanternGlow);
+    glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBlossomPetals(ctx, width, height, pulsePhase) {
+  const count = 14;
+  ctx.fillStyle = COLORS.petal;
+  for (let i = 0; i < count; i++) {
+    const seed = i * 97.31;
+    const x = ((seed * 13 + pulsePhase * (18 + (i % 4) * 5)) % (width + 60)) - 30;
+    const y = ((seed * 7 + pulsePhase * (10 + (i % 3) * 4)) % (height + 40)) - 20;
+    const rx = 3 + (i % 2);
+    const ry = 1.6;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(pulsePhase * 0.5 + seed);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
 
 function drawGrid(ctx, width, height, state) {
@@ -165,21 +422,19 @@ function drawCentroid(ctx, state) {
 }
 
 function drawPlanimeterArm(ctx, width, height, state) {
-  // Anchor the polar pivot near the lower-left in world space
   const anchorWorld = {
     x: state.camera.x - (width * 0.36) / state.camera.zoom,
     y: state.camera.y + (height * 0.32) / state.camera.zoom,
   };
 
   const target = state.armTarget;
-  const len1 = Math.max(width, height) * 0.42 / state.camera.zoom;
-  const len2 = Math.max(width, height) * 0.42 / state.camera.zoom;
+  const len1 = (Math.max(width, height) * 0.42) / state.camera.zoom;
+  const len2 = (Math.max(width, height) * 0.42) / state.camera.zoom;
   const elbow = solveTwoBoneIK(anchorWorld, target, len1, len2, -1);
 
   ctx.save();
   ctx.lineCap = 'round';
 
-  // Pole arm
   ctx.strokeStyle = COLORS.armPrimary;
   ctx.lineWidth = 3 / state.camera.zoom;
   ctx.beginPath();
@@ -187,7 +442,6 @@ function drawPlanimeterArm(ctx, width, height, state) {
   ctx.lineTo(elbow.x, elbow.y);
   ctx.stroke();
 
-  // Tracer arm
   ctx.strokeStyle = COLORS.armSecondary;
   ctx.lineWidth = 2.2 / state.camera.zoom;
   ctx.beginPath();
@@ -195,7 +449,6 @@ function drawPlanimeterArm(ctx, width, height, state) {
   ctx.lineTo(target.x, target.y);
   ctx.stroke();
 
-  // Pivot & elbow joints
   const pivotR = 5 / state.camera.zoom;
   ctx.fillStyle = COLORS.armPivot;
   ctx.beginPath();

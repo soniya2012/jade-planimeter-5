@@ -1,23 +1,46 @@
 export const COLORS = {
-  background: '#0b1412',
-  gridMinor: 'rgba(52, 211, 153, 0.06)',
-  gridMajor: 'rgba(52, 211, 153, 0.14)',
-  axis: 'rgba(110, 231, 183, 0.25)',
-  crosshair: 'rgba(110, 231, 183, 0.28)',
+  background: '#081310',
+  skyTop: '#06100f',
+  skyMid: '#0c211d',
+  skyHorizon: '#16352d',
+  mist: 'rgba(110, 231, 183, 0.08)',
+  mountainFar: '#0b1e1a',
+  mountainNear: '#0e2822',
 
-  polyFill: 'rgba(16, 185, 129, 0.18)',
-  polyStroke: '#34d399',
-  rubberBand: 'rgba(110, 231, 183, 0.65)',
+  stoneBase: '#27302d',
+  stoneLight: '#3d4944',
+  stoneDark: '#171f1c',
+  stoneEdge: 'rgba(198, 206, 196, 0.22)',
+  stoneShadow: 'rgba(2, 7, 6, 0.55)',
+
+  jadeTileA: '#12332a',
+  jadeTileB: '#0f2b23',
+  jadeTileHighlight: 'rgba(110, 231, 183, 0.12)',
+  jadeTileInlay: 'rgba(212, 175, 55, 0.16)',
+
+  gold: '#d4af37',
+  goldSoft: 'rgba(212, 175, 55, 0.45)',
+  lanternGlow: 'rgba(251, 191, 36, 0.22)',
+  petal: 'rgba(248, 198, 210, 0.55)',
+
+  gridMinor: 'rgba(52, 211, 153, 0.07)',
+  gridMajor: 'rgba(212, 175, 55, 0.18)',
+  axis: 'rgba(212, 175, 55, 0.34)',
+  crosshair: 'rgba(110, 231, 183, 0.32)',
+
+  polyFill: 'rgba(16, 185, 129, 0.22)',
+  polyStroke: '#6ee7b7',
+  rubberBand: 'rgba(251, 191, 36, 0.72)',
 
   vertexFill: '#0b1412',
   vertexStroke: '#6ee7b7',
   vertexHover: '#fbbf24',
-  vertexFirst: '#a7f3d0',
+  vertexFirst: '#fde68a',
 
   centroid: '#fbbf24',
-  armPrimary: 'rgba(251, 191, 36, 0.55)',
-  armSecondary: 'rgba(110, 231, 183, 0.45)',
-  armPivot: '#fbbf24',
+  armPrimary: 'rgba(212, 175, 55, 0.65)',
+  armSecondary: 'rgba(110, 231, 183, 0.5)',
+  armPivot: '#d4af37',
 };
 
 export const GRID = {
