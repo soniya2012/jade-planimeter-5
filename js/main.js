@@ -48,8 +48,16 @@ const engine = new Engine(canvas, {
       : { x: 0, y: 0 };
 
     const lerp = 1 - Math.exp(-14 * dt);
+    const prevX = state.armTarget.x;
+    const prevY = state.armTarget.y;
     state.armTarget.x += (goal.x - state.armTarget.x) * lerp;
     state.armTarget.y += (goal.y - state.armTarget.y) * lerp;
+
+    const dx = state.armTarget.x - prevX;
+    const dy = state.armTarget.y - prevY;
+    const moved = Math.hypot(dx, dy);
+    state.wheelAngleTracer += (moved * 0.09) + dt * 0.45;
+    state.wheelAnglePole += (moved * 0.03) + dt * 0.25;
   },
   onRender(ctx, width, height) {
     renderScene(ctx, width, height, state);

@@ -37,6 +37,8 @@ export function createInitialState() {
     // Smooth visual state driven by game loop
     pulsePhase: 0,
     armTarget: { x: 0, y: 0 },
+    wheelAnglePole: 0,
+    wheelAngleTracer: 0,
   };
 }
 

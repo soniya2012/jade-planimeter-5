@@ -513,43 +513,177 @@ function drawCentroid(ctx, state) {
 }
 
 function drawPlanimeterArm(ctx, width, height, state) {
-  const anchorWorld = {
-    x: state.camera.x - (width * 0.36) / state.camera.zoom,
-    y: state.camera.y + (height * 0.32) / state.camera.zoom,
+  // Node A: Anchor jade tablet seated near lower-left of the courtyard view
+  const anchorNode = {
+    x: state.camera.x - (width * 0.34) / state.camera.zoom,
+    y: state.camera.y + (height * 0.29) / state.camera.zoom,
   };
 
-  const target = state.armTarget;
-  const len1 = (Math.max(width, height) * 0.42) / state.camera.zoom;
-  const len2 = (Math.max(width, height) * 0.42) / state.camera.zoom;
-  const elbow = solveTwoBoneIK(anchorWorld, target, len1, len2, -1);
+  // Node B: Tracer jade tablet smoothly following the cursor/active vertex
+  const tracerNode = state.armTarget;
+
+  const span = Math.max(width, height) * 0.42;
+  const len1 = span / state.camera.zoom;
+  const len2 = span / state.camera.zoom;
+  const elbow = solveTwoBoneIK(anchorNode, tracerNode, len1, len2, -1);
+
+  const scale = 1 / state.camera.zoom;
 
   ctx.save();
+
+  // Connecting arm shadows
   ctx.lineCap = 'round';
-
-  ctx.strokeStyle = COLORS.armPrimary;
-  ctx.lineWidth = 3 / state.camera.zoom;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.lineWidth = 10 * scale;
   ctx.beginPath();
-  ctx.moveTo(anchorWorld.x, anchorWorld.y);
-  ctx.lineTo(elbow.x, elbow.y);
+  ctx.moveTo(anchorNode.x + 3 * scale, anchorNode.y + 5 * scale);
+  ctx.lineTo(elbow.x + 3 * scale, elbow.y + 5 * scale);
+  ctx.lineTo(tracerNode.x + 3 * scale, tracerNode.y + 5 * scale);
   ctx.stroke();
 
-  ctx.strokeStyle = COLORS.armSecondary;
-  ctx.lineWidth = 2.2 / state.camera.zoom;
+  // Pole arm (dark brass core + gold highlight + jade inlay strip)
+  drawConnectingArm(ctx, anchorNode, elbow, scale, '#3b2f16', '#d4af37', '#34d399');
+  // Tracer arm
+  drawConnectingArm(ctx, elbow, tracerNode, scale, '#1d3a31', '#6ee7b7', '#d4af37');
+
+  // Elbow articulation joint with rotating collar
+  drawBoundaryWheel(ctx, elbow.x, elbow.y, 13 * scale, -state.wheelAnglePole * 1.4, scale);
+  ctx.fillStyle = '#0f241e';
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 2 * scale;
   ctx.beginPath();
-  ctx.moveTo(elbow.x, elbow.y);
-  ctx.lineTo(target.x, target.y);
+  ctx.arc(elbow.x, elbow.y, 6.5 * scale, 0, Math.PI * 2);
+  ctx.fill();
   ctx.stroke();
 
-  const pivotR = 5 / state.camera.zoom;
-  ctx.fillStyle = COLORS.armPivot;
+  // Two-node jade tablets with rotating boundary wheels
+  drawJadeTabletNode(
+    ctx,
+    anchorNode.x,
+    anchorNode.y,
+    24 * scale,
+    18 * scale,
+    state.wheelAnglePole,
+    scale,
+    'POLE'
+  );
+
+  const armAngle = Math.atan2(tracerNode.y - elbow.y, tracerNode.x - elbow.x);
+  drawJadeTabletNode(
+    ctx,
+    tracerNode.x,
+    tracerNode.y,
+    20 * scale,
+    15 * scale,
+    state.wheelAngleTracer,
+    scale,
+    null,
+    armAngle
+  );
+
+  ctx.restore();
+}
+
+function drawConnectingArm(ctx, a, b, scale, baseColor, rimColor, inlayColor) {
+  // Outer bevel bar
+  ctx.strokeStyle = baseColor;
+  ctx.lineWidth = 8.5 * scale;
   ctx.beginPath();
-  ctx.arc(anchorWorld.x, anchorWorld.y, pivotR, 0, Math.PI * 2);
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+
+  // Metallic rim
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 5 * scale;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+
+  // Central jade/gold inlay channel
+  ctx.strokeStyle = inlayColor;
+  ctx.lineWidth = 1.6 * scale;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+function drawBoundaryWheel(ctx, cx, cy, radius, angle, scale) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+
+  // Outer brass rim
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
+  ctx.lineWidth = 2.2 * scale;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rotating notched spokes
+  const spokes = 6;
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.7)';
+  ctx.lineWidth = 1.2 * scale;
+  for (let i = 0; i < spokes; i++) {
+    const a = (i / spokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * radius * 0.25, Math.sin(a) * radius * 0.25);
+    ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawJadeTabletNode(ctx, x, y, w, h, wheelAngle, scale, label, rotation = 0) {
+  // Rotating boundary wheel underneath the jade tablet
+  drawBoundaryWheel(ctx, x, y, Math.max(w, h) * 0.92, wheelAngle, scale);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rotation);
+
+  // Drop shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+  roundRect(ctx, -w + 2 * scale, -h + 3 * scale, w * 2, h * 2, 6 * scale);
   ctx.fill();
 
-  ctx.fillStyle = COLORS.vertexStroke;
-  ctx.beginPath();
-  ctx.arc(elbow.x, elbow.y, pivotR * 0.75, 0, Math.PI * 2);
+  // Carved jade tablet body
+  const grad = ctx.createLinearGradient(-w, -h, w, h);
+  grad.addColorStop(0, '#1c5a49');
+  grad.addColorStop(0.5, '#123c31');
+  grad.addColorStop(1, '#0c2720');
+  ctx.fillStyle = grad;
+  roundRect(ctx, -w, -h, w * 2, h * 2, 6 * scale);
   ctx.fill();
+
+  // Gold bezel frame
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 1.8 * scale;
+  roundRect(ctx, -w, -h, w * 2, h * 2, 6 * scale);
+  ctx.stroke();
+
+  // Inner etched border
+  ctx.strokeStyle = 'rgba(110, 231, 183, 0.35)';
+  ctx.lineWidth = 1 * scale;
+  roundRect(ctx, -w + 4 * scale, -h + 4 * scale, (w - 4 * scale) * 2, (h - 4 * scale) * 2, 3 * scale);
+  ctx.stroke();
+
+  // Central pivot rivet
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(0, 0, 3.2 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (label) {
+    ctx.fillStyle = 'rgba(236, 253, 245, 0.78)';
+    ctx.font = `700 ${Math.max(7, Math.round(8 * scale))}px "JetBrains Mono", Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(label, 0, h - 2 * scale);
+  }
 
   ctx.restore();
 }
