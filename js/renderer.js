@@ -68,7 +68,7 @@ export function renderScene(ctx, width, height, state) {
 
   drawParticles(ctx, state.particles);
 
-  if (state.currentLevelIndex === 2) {
+  if (state.counterweights.length > 0) {
     drawCounterweights(ctx, state);
   }
 

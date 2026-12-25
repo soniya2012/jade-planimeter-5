@@ -50,6 +50,7 @@ export function createInitialState() {
     lastMatched: false,
     challengeStarted: false,
     challengeCompleted: false,
+    challengeFailed: false,
     elapsedSeconds: 0,
     attempts: 0,
     durability: 100,

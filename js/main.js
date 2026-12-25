@@ -74,6 +74,7 @@ const levelDescription = document.querySelector('.level-card > p');
 const levelSelectDialog = document.getElementById('level-select-dialog');
 const levelList = document.getElementById('level-list');
 const completionDialog = document.getElementById('level-complete-dialog');
+const completionKicker = completionDialog.querySelector('.dialog-kicker');
 const completionTitle = document.getElementById('completion-title');
 const completionMessage = document.getElementById('completion-message');
 const completionTime = document.getElementById('completion-time');
@@ -131,15 +132,24 @@ const engine = new Engine(canvas, {
   onUpdate(dt) {
     state.pulsePhase += dt * 3;
     if (state.currentLevelIndex === 1) {
-      state.spotlightAngle = (state.spotlightAngle + dt * SPOTLIGHT.rotationSpeed) % (Math.PI * 2);
+      state.spotlightAngle =
+        (state.spotlightAngle +
+          dt * SPOTLIGHT.rotationSpeed * currentLevel().obstacleSpeedMultiplier) %
+        (Math.PI * 2);
     }
-    if (state.currentLevelIndex === 2) {
+    if (state.counterweights.length > 0 || state.currentLevelIndex === 1) {
       state.obstacleTime += dt;
-      advanceCounterweights(dt);
+      if (state.counterweights.length > 0) advanceCounterweights(dt);
     }
-    if (state.challengeStarted && !state.challengeCompleted) {
-      state.elapsedSeconds += dt;
+    if (state.challengeStarted && !state.challengeCompleted && !state.challengeFailed) {
+      state.elapsedSeconds = Math.min(
+        currentLevel().timeLimitSeconds,
+        state.elapsedSeconds + dt
+      );
       updateTimerHud();
+      if (state.elapsedSeconds >= currentLevel().timeLimitSeconds) {
+        failCurrentLevel();
+      }
     }
 
     // Smooth keyboard movement (WASD / Arrow keys)
@@ -299,7 +309,7 @@ function findMovingCounterweightBoundaryCollision(start, counterweight) {
 }
 
 function findCounterweightCollision(point, start = null) {
-  if (state.currentLevelIndex !== 2) return null;
+  if (state.counterweights.length === 0) return null;
   return state.counterweights.find((counterweight) =>
     start
       ? segmentIntersectsCircle(start, point, counterweight, counterweight.collisionRadius)
@@ -353,7 +363,7 @@ function recordCounterweightImpact(counterweight) {
 }
 
 function resolveCounterweightCollision(point, reportImpact) {
-  if (state.currentLevelIndex !== 2) return point;
+  if (state.counterweights.length === 0) return point;
   let resolved = { ...point };
 
   for (let pass = 0; pass < 2; pass++) {
@@ -411,7 +421,8 @@ function renderLevelSelection() {
     const name = document.createElement('strong');
     name.textContent = level.name;
     const description = document.createElement('small');
-    description.textContent = `${level.description} Target: ${level.targetAreaCm2} cm².`;
+    description.textContent =
+      `${level.description} Target: ${level.targetAreaCm2} cm² · Time: ${formatDuration(level.timeLimitSeconds)}.`;
     copy.append(name, description);
 
     const status = document.createElement('span');
@@ -444,6 +455,7 @@ function startLevel(index) {
   if (completionDialog.open) completionDialog.close();
 
   state.currentLevelIndex = index;
+  const level = currentLevel();
   state.vertices = [];
   state.closed = false;
   state.hoveredVertex = -1;
@@ -455,6 +467,7 @@ function startLevel(index) {
   state.elapsedSeconds = 0;
   state.challengeStarted = false;
   state.challengeCompleted = false;
+  state.challengeFailed = false;
   state.lastMatched = false;
   state.attempts = 0;
   state.durability = 100;
@@ -464,31 +477,30 @@ function startLevel(index) {
   state.wheelAngleTracer = 0;
   state.spotlightAngle = 0;
   state.obstacleTime = 0;
-  state.counterweights = index === 2
-    ? COUNTERWEIGHTS.map((counterweight) => ({
-        ...counterweight,
-        x: counterweight.baseX,
-        y: counterweight.baseY,
-        impact: 0,
-        crackLevel: 0.35,
-        lastImpactSeconds: -Infinity,
-      }))
-    : [];
+  state.counterweights = COUNTERWEIGHTS.slice(0, level.counterweightCount)
+    .map((counterweight) => ({
+      ...counterweight,
+      speed: counterweight.speed * level.obstacleSpeedMultiplier,
+      x: counterweight.baseX,
+      y: counterweight.baseY,
+      impact: 0,
+      crackLevel: 0.35,
+      lastImpactSeconds: -Infinity,
+    }));
   state.armTarget = { x: 0, y: 0 };
   resetView();
   setMode('draw');
 
-  const level = currentLevel();
   document.querySelector('.subtitle').textContent =
     `Level ${level.number}: ${level.name}`;
   levelNumber.textContent = `LEVEL ${level.number}`;
   levelTitle.textContent = level.name;
-  levelType.textContent = index === 1 ? 'Spotlight' : index === 2 ? 'Counterweights' : 'Training';
-  levelObstacleStatus.textContent = index === 2
-    ? `${state.counterweights.length} moving`
-    : 'None active';
+  levelType.textContent = ['Training', 'Dual hazards', 'Advanced'][index];
+  levelObstacleStatus.textContent = index === 1
+    ? `${state.counterweights.length} moving + spotlight`
+    : `${state.counterweights.length} moving`;
   levelDescription.textContent =
-    `${level.description} Target area: ${level.targetAreaCm2} cm².`;
+    `${level.description} Target area: ${level.targetAreaCm2} cm². Time limit: ${formatDuration(level.timeLimitSeconds)}.`;
   targetAreaInput.disabled = true;
   targetAreaInput.title = 'Each level has a fixed target area.';
   setTargetForCurrentUnit();
@@ -517,8 +529,10 @@ function completeCurrentLevel() {
   updateLevelProgressButton();
   renderLevelSelection();
   completionTitle.textContent = `${level.name} complete`;
-  completionTime.textContent = hudTimer.textContent;
+  completionKicker.textContent = 'LEVEL COMPLETE';
+  completionTime.textContent = formatDuration(state.elapsedSeconds);
   completionAttempts.textContent = String(state.attempts);
+  document.querySelector('.completion-stats span').textContent = 'Time';
 
   const nextIndex = state.currentLevelIndex + 1;
   if (nextIndex < LEVELS.length) {
@@ -532,6 +546,21 @@ function completeCurrentLevel() {
     btnNextLevel.hidden = true;
   }
 
+  if (!completionDialog.open) completionDialog.showModal();
+}
+
+function failCurrentLevel() {
+  if (state.challengeFailed || state.challengeCompleted) return;
+  state.challengeFailed = true;
+  completionKicker.textContent = 'TIME EXPIRED';
+  completionTitle.textContent = 'Survey time expired';
+  completionMessage.textContent =
+    `${currentLevel().name} was not completed before the time limit. Replay the level to try again.`;
+  completionTime.textContent = formatDuration(state.elapsedSeconds);
+  completionAttempts.textContent = String(state.attempts);
+  document.querySelector('.completion-stats span').textContent = 'Time';
+  btnNextLevel.hidden = true;
+  document.getElementById('btn-replay-level').textContent = 'Replay Level';
   if (!completionDialog.open) completionDialog.showModal();
 }
 
@@ -628,11 +657,18 @@ function updateReadouts() {
 }
 
 function updateTimerHud() {
-  const totalSeconds = Math.floor(state.elapsedSeconds);
+  const totalSeconds = Math.ceil(
+    Math.max(0, currentLevel().timeLimitSeconds - state.elapsedSeconds)
+  );
+  hudTimer.textContent = formatDuration(totalSeconds);
+}
+
+function formatDuration(totalSeconds) {
+  totalSeconds = Math.floor(Math.max(0, totalSeconds));
   const seconds = String(totalSeconds % 60).padStart(2, '0');
   const minutes = String(Math.floor(totalSeconds / 60) % 60).padStart(2, '0');
   const hours = Math.floor(totalSeconds / 3600);
-  hudTimer.textContent = hours > 0
+  return hours > 0
     ? `${String(hours).padStart(2, '0')}:${minutes}:${seconds}`
     : `${minutes}:${seconds}`;
 }
@@ -645,7 +681,7 @@ function setMode(mode) {
 }
 
 function closePolygon() {
-  if (state.closed) return;
+  if (state.closed || state.challengeFailed) return;
 
   const check = canClosePolygon(state.vertices);
   if (!check.ok) {
@@ -717,6 +753,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   if (e.button !== 0) return;
+  if (state.challengeFailed) return;
 
   if (state.mode === 'edit') {
     const idx = findNearestVertexIndex(
@@ -800,6 +837,8 @@ canvas.addEventListener('pointermove', (e) => {
   }
 
   updatePointerWorld(x, y);
+
+  if (state.challengeFailed) return;
 
   if (state.dragVertex !== -1) {
     const counterweight = findVertexCounterweightCollision(
@@ -903,6 +942,7 @@ toggleArm.addEventListener('change', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (levelSelectDialog.open || completionDialog.open) return;
+  if (state.challengeFailed) return;
 
   const key = e.key.toLowerCase();
   pressedKeys.add(key);

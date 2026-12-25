@@ -57,17 +57,17 @@ export const COURTYARD = {
 };
 
 export const LEVEL_2_GARDEN_BOUNDS = {
-  minX: -260,
-  minY: -140,
-  maxX: 260,
-  maxY: 140,
+  minX: -220,
+  minY: -175,
+  maxX: 220,
+  maxY: 175,
 };
 
 export const LEVEL_3_GARDEN_BOUNDS = {
-  minX: -240,
-  minY: -130,
-  maxX: 240,
-  maxY: 130,
+  minX: -230,
+  minY: -175,
+  maxX: 230,
+  maxY: 175,
 };
 
 export const SPOTLIGHT = {
@@ -133,21 +133,30 @@ export const LEVELS = [
     number: 1,
     name: 'Imperial Garden Training',
     targetAreaCm2: 12,
-    description: 'Trace a garden plot to 12 cm² and practice closing a clean boundary.',
+    timeLimitSeconds: 240,
+    obstacleSpeedMultiplier: 0.55,
+    counterweightCount: 1,
+    description: 'Trace a small garden plot and learn to avoid one slow-moving cracked-stone counterweight.',
   },
   {
     id: 'jade-lotus-court',
     number: 2,
     name: 'Jade Lotus Court',
     targetAreaCm2: 24,
-    description: 'Follow the rotating spotlight and keep your survey inside the marked garden boundary.',
+    timeLimitSeconds: 210,
+    obstacleSpeedMultiplier: 0.85,
+    counterweightCount: 2,
+    description: 'Follow the rotating spotlight, avoid two moving counterweights, and stay inside the marked garden boundary.',
   },
   {
     id: 'moon-gate-pavilion',
     number: 3,
     name: 'Imperial Garden Labyrinth',
     targetAreaCm2: 36,
-    description: 'Trace a complex garden plot inside the imperial boundary while avoiding three moving cracked-stone counterweights.',
+    timeLimitSeconds: 180,
+    obstacleSpeedMultiplier: 1.2,
+    counterweightCount: 3,
+    description: 'Trace a complex garden plot inside the imperial boundary while avoiding three fast-moving cracked-stone counterweights.',
   },
 ];
 
