@@ -62,6 +62,10 @@ export function renderScene(ctx, width, height, state) {
 
   drawParticles(ctx, state.particles);
 
+  if (state.currentLevelIndex === 2) {
+    drawCounterweights(ctx, state);
+  }
+
   ctx.restore();
 
   // Foreground drifting blossom petals
@@ -136,6 +140,94 @@ function drawRotatingSpotlight(ctx, width, height, state) {
   ctx.lineTo(center.x, center.y);
   ctx.stroke();
   ctx.restore();
+}
+
+function drawCounterweights(ctx, state) {
+  const zoom = state.camera.zoom;
+  for (const counterweight of state.counterweights) {
+    const pulse = 0.5 + Math.sin(state.obstacleTime * 5 + counterweight.phase) * 0.18;
+    const shake = Math.sin(state.obstacleTime * 70) * counterweight.impact * 3 / zoom;
+    const radius = counterweight.radius;
+
+    ctx.save();
+    ctx.translate(counterweight.x + shake, counterweight.y);
+
+    ctx.fillStyle = `rgba(248, 113, 113, ${(0.07 + pulse * 0.08).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, counterweight.collisionRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.setLineDash([5 / zoom, 4 / zoom]);
+    ctx.strokeStyle = `rgba(248, 113, 113, ${(0.48 + pulse * 0.35).toFixed(2)})`;
+    ctx.lineWidth = 1.5 / zoom;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.rotate(state.obstacleTime * counterweight.speed * 0.22 + counterweight.phase);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+    drawCounterweightShape(ctx, radius + 2 / zoom, 4 / zoom);
+    ctx.fill();
+
+    const stone = ctx.createLinearGradient(-radius, -radius, radius, radius);
+    stone.addColorStop(0, '#89928a');
+    stone.addColorStop(0.45, '#56615b');
+    stone.addColorStop(1, '#26332e');
+    ctx.fillStyle = stone;
+    drawCounterweightShape(ctx, radius, 0);
+    ctx.fill();
+    ctx.strokeStyle = counterweight.impact > 0
+      ? `rgba(248, 113, 113, ${0.7 + counterweight.impact * 0.3})`
+      : 'rgba(212, 175, 55, 0.8)';
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+
+    ctx.strokeStyle = counterweight.impact > 0
+      ? 'rgba(254, 202, 202, 0.95)'
+      : 'rgba(21, 30, 26, 0.92)';
+    ctx.lineWidth = 1.7 / zoom;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.05, radius * 0.05);
+    ctx.lineTo(radius * 0.12, -radius * 0.2);
+    ctx.lineTo(-radius * 0.1, -radius * 0.42);
+    ctx.lineTo(radius * 0.08, -radius * 0.72);
+    ctx.moveTo(radius * 0.1, -radius * 0.2);
+    ctx.lineTo(radius * 0.48, -radius * 0.28);
+    if (counterweight.crackLevel > 0.5) {
+      ctx.moveTo(-radius * 0.1, -radius * 0.42);
+      ctx.lineTo(-radius * 0.5, -radius * 0.34);
+    }
+    if (counterweight.crackLevel > 0.75) {
+      ctx.moveTo(radius * 0.12, -radius * 0.2);
+      ctx.lineTo(radius * 0.38, radius * 0.16);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.82)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5 / zoom, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = `rgba(248, 113, 113, ${(0.65 + pulse * 0.25).toFixed(2)})`;
+    ctx.font = `${8 / zoom}px "JetBrains Mono", Consolas, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('COUNTERWEIGHT', counterweight.x, counterweight.y + radius + 8 / zoom);
+    ctx.restore();
+  }
+}
+
+function drawCounterweightShape(ctx, radius, offsetY) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 - Math.PI / 8;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius + offsetY;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
 }
 
 function drawImperialBackdrop(ctx, width, height, state) {

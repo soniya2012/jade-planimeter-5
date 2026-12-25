@@ -2,6 +2,26 @@ export function distance(a, b) {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
+export function distanceToSegment(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) return distance(point, start);
+
+  const projection = Math.min(
+    1,
+    Math.max(0, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared)
+  );
+  return distance(point, {
+    x: start.x + projection * dx,
+    y: start.y + projection * dy,
+  });
+}
+
+export function segmentIntersectsCircle(start, end, center, radius) {
+  return distanceToSegment(center, start, end) <= radius;
+}
+
 /**
  * Signed area using the shoelace formula.
  * Positive for counter-clockwise (in math coords), magnitude is always true area.

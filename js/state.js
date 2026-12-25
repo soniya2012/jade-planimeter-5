@@ -45,6 +45,8 @@ export function createInitialState() {
     particles: [],
     currentLevelIndex: 0,
     spotlightAngle: 0,
+    obstacleTime: 0,
+    counterweights: [],
     lastMatched: false,
     challengeStarted: false,
     challengeCompleted: false,

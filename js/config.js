@@ -70,6 +70,31 @@ export const SPOTLIGHT = {
   darkness: 0.82,
 };
 
+export const COUNTERWEIGHTS = [
+  {
+    id: 'north-counterweight',
+    baseX: 0,
+    baseY: -128,
+    travelX: 178,
+    travelY: 8,
+    speed: 0.68,
+    phase: 0,
+    radius: 22,
+    collisionRadius: 32,
+  },
+  {
+    id: 'south-counterweight',
+    baseX: 0,
+    baseY: 128,
+    travelX: 178,
+    travelY: 8,
+    speed: 0.52,
+    phase: Math.PI,
+    radius: 24,
+    collisionRadius: 34,
+  },
+];
+
 export const INTERACTION = {
   vertexRadius: 6,
   hitRadius: 12,
@@ -104,7 +129,7 @@ export const LEVELS = [
     number: 3,
     name: 'Moon Gate Pavilion',
     targetAreaCm2: 36,
-    description: 'Complete the final garden survey with a 36 cm² boundary.',
+    description: 'Avoid the moving cracked-stone counterweights while surveying the pavilion.',
   },
 ];
 

@@ -1,5 +1,6 @@
 import {
   COURTYARD,
+  COUNTERWEIGHTS,
   GRID,
   INTERACTION,
   LEVELS,
@@ -14,6 +15,7 @@ import {
   findNearestVertexIndex,
   polygonArea,
   polygonPerimeter,
+  segmentIntersectsCircle,
   snapToGrid,
   validateAreaAgainstTarget,
   worldToGridCell,
@@ -65,6 +67,7 @@ const validationBadge = document.getElementById('validation-badge');
 const levelTitle = document.getElementById('level-title');
 const levelNumber = document.querySelector('.level-number');
 const levelType = document.querySelector('.level-type');
+const levelObstacleStatus = document.querySelector('.level-obstacles strong');
 const levelDescription = document.querySelector('.level-card > p');
 const levelSelectDialog = document.getElementById('level-select-dialog');
 const levelList = document.getElementById('level-list');
@@ -128,6 +131,10 @@ const engine = new Engine(canvas, {
     if (state.currentLevelIndex === 1) {
       state.spotlightAngle = (state.spotlightAngle + dt * SPOTLIGHT.rotationSpeed) % (Math.PI * 2);
     }
+    if (state.currentLevelIndex === 2) {
+      state.obstacleTime += dt;
+      advanceCounterweights(dt);
+    }
     if (state.challengeStarted && !state.challengeCompleted) {
       state.elapsedSeconds += dt;
       updateTimerHud();
@@ -150,6 +157,7 @@ const engine = new Engine(canvas, {
       state.manualGoal.x += (moveX / len) * speed * dt;
       state.manualGoal.y += (moveY / len) * speed * dt;
       state.manualGoal = clampToRestrictedGarden(state.manualGoal);
+      state.manualGoal = resolveCounterweightCollision(state.manualGoal, true);
       state.pointerWorld = state.snapGrid
         ? snapToGrid(state.manualGoal, GRID.minorSpacing)
         : { ...state.manualGoal };
@@ -173,7 +181,7 @@ const engine = new Engine(canvas, {
       : state.vertices.length > 0
       ? state.vertices[state.vertices.length - 1]
       : { x: 0, y: 0 };
-    const goal = clampToRestrictedGarden(rawGoal);
+    const goal = resolveCounterweightCollision(clampToRestrictedGarden(rawGoal), true);
 
     const lerp = 1 - Math.exp(-14 * dt);
     const prevX = state.armTarget.x;
@@ -246,6 +254,96 @@ function clampToRestrictedGarden(point) {
     x: Math.min(maxX, Math.max(minX, point.x)),
     y: Math.min(maxY, Math.max(minY, point.y)),
   };
+}
+
+function advanceCounterweights(dt) {
+  for (const counterweight of state.counterweights) {
+    const phase = state.obstacleTime * counterweight.speed + counterweight.phase;
+    counterweight.x = counterweight.baseX + Math.sin(phase) * counterweight.travelX;
+    counterweight.y =
+      counterweight.baseY + Math.sin(phase * 0.7 + counterweight.phase) * counterweight.travelY;
+    counterweight.impact = Math.max(0, counterweight.impact - dt * 2.2);
+  }
+}
+
+function findCounterweightCollision(point, start = null) {
+  if (state.currentLevelIndex !== 2) return null;
+  return state.counterweights.find((counterweight) =>
+    start
+      ? segmentIntersectsCircle(start, point, counterweight, counterweight.collisionRadius)
+      : distance(point, counterweight) <= counterweight.collisionRadius
+  ) || null;
+}
+
+function findVertexCounterweightCollision(index, candidate) {
+  const hit = findCounterweightCollision(candidate);
+  if (hit) return hit;
+
+  const vertexCount = state.vertices.length;
+  const previousIndex = index > 0 ? index - 1 : state.closed ? vertexCount - 1 : -1;
+  const nextIndex = index < vertexCount - 1 ? index + 1 : state.closed ? 0 : -1;
+  if (previousIndex !== -1) {
+    const previousHit = findCounterweightCollision(candidate, state.vertices[previousIndex]);
+    if (previousHit) return previousHit;
+  }
+  if (nextIndex !== -1) {
+    return findCounterweightCollision(candidate, state.vertices[nextIndex]);
+  }
+  return null;
+}
+
+function findPolygonCounterweightCollision(vertices) {
+  for (let i = 0; i < vertices.length; i++) {
+    const next = vertices[(i + 1) % vertices.length];
+    const hit = findCounterweightCollision(next, vertices[i]);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function updateDurabilityHud() {
+  hudDurability.textContent = `${state.durability}%`;
+  hudDurabilityTrack.setAttribute('aria-valuenow', String(state.durability));
+  hudDurabilityFill.style.width = `${state.durability}%`;
+  hudDurabilityFill.style.backgroundColor =
+    state.durability <= 30 ? 'var(--danger)' : 'var(--jade-400)';
+}
+
+function recordCounterweightImpact(counterweight) {
+  counterweight.impact = 1;
+  counterweight.crackLevel = Math.min(1, counterweight.crackLevel + 0.18);
+
+  if (state.obstacleTime - counterweight.lastImpactSeconds >= 0.65) {
+    state.durability = Math.max(0, state.durability - 5);
+    counterweight.lastImpactSeconds = state.obstacleTime;
+    updateDurabilityHud();
+  }
+  setHint('Counterweight collision: keep the tracer and boundary outside the cracked stone', true);
+}
+
+function resolveCounterweightCollision(point, reportImpact) {
+  if (state.currentLevelIndex !== 2) return point;
+  let resolved = { ...point };
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (const counterweight of state.counterweights) {
+      const dx = resolved.x - counterweight.x;
+      const dy = resolved.y - counterweight.y;
+      const minimumDistance = counterweight.collisionRadius + 8;
+      const distanceToCenter = Math.hypot(dx, dy);
+      if (distanceToCenter >= minimumDistance) continue;
+
+      if (reportImpact) recordCounterweightImpact(counterweight);
+      const directionX = distanceToCenter > 0.001 ? dx / distanceToCenter : 1;
+      const directionY = distanceToCenter > 0.001 ? dy / distanceToCenter : 0;
+      resolved = {
+        x: counterweight.x + directionX * minimumDistance,
+        y: counterweight.y + directionY * minimumDistance,
+      };
+    }
+  }
+
+  return resolved;
 }
 
 function isLevelUnlocked(index) {
@@ -334,6 +432,17 @@ function startLevel(index) {
   state.wheelAnglePole = 0;
   state.wheelAngleTracer = 0;
   state.spotlightAngle = 0;
+  state.obstacleTime = 0;
+  state.counterweights = index === 2
+    ? COUNTERWEIGHTS.map((counterweight) => ({
+        ...counterweight,
+        x: counterweight.baseX,
+        y: counterweight.baseY,
+        impact: 0,
+        crackLevel: 0.35,
+        lastImpactSeconds: -Infinity,
+      }))
+    : [];
   state.armTarget = { x: 0, y: 0 };
   resetView();
   setMode('draw');
@@ -343,7 +452,8 @@ function startLevel(index) {
     `Level ${level.number}: ${level.name}`;
   levelNumber.textContent = `LEVEL ${level.number}`;
   levelTitle.textContent = level.name;
-  levelType.textContent = index === 1 ? 'Spotlight' : 'Training';
+  levelType.textContent = index === 1 ? 'Spotlight' : index === 2 ? 'Counterweights' : 'Training';
+  levelObstacleStatus.textContent = index === 2 ? '2 moving' : 'None active';
   levelDescription.textContent =
     `${level.description} Target area: ${level.targetAreaCm2} cm².`;
   targetAreaInput.disabled = true;
@@ -400,7 +510,15 @@ function updatePointerWorld(sx, sy) {
   state.invalidPreview =
     state.mode === 'draw' &&
     !state.closed &&
-    wouldSelfIntersect(state.vertices, state.pointerWorld);
+    (wouldSelfIntersect(state.vertices, state.pointerWorld) ||
+      Boolean(
+        findCounterweightCollision(state.pointerWorld) ||
+        (state.vertices.length > 0 &&
+          findCounterweightCollision(
+            state.pointerWorld,
+            state.vertices[state.vertices.length - 1]
+          ))
+      ));
 
   const u = UNITS[state.unit];
   const ux = state.pointerWorld.x / u.pxPerUnit;
@@ -469,11 +587,7 @@ function updateReadouts() {
   }
 
   hudAttempts.textContent = String(state.attempts);
-  hudDurability.textContent = `${state.durability}%`;
-  hudDurabilityTrack.setAttribute('aria-valuenow', String(state.durability));
-  hudDurabilityFill.style.width = `${state.durability}%`;
-  hudDurabilityFill.style.backgroundColor =
-    state.durability <= 30 ? 'var(--danger)' : 'var(--jade-400)';
+  updateDurabilityHud();
 
   if (state.challengeCompleted && !wasChallengeCompleted) {
     completeCurrentLevel();
@@ -505,6 +619,12 @@ function closePolygon() {
     setHint(check.reason, true);
     return;
   }
+  const counterweight = findPolygonCounterweightCollision(state.vertices);
+  if (counterweight) {
+    recordCounterweightImpact(counterweight);
+    return;
+  }
+
   state.closed = true;
   state.invalidPreview = false;
   state.attempts += 1;
@@ -597,6 +717,17 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  const counterweight = findCounterweightCollision(state.pointerWorld) ||
+    (state.vertices.length > 0 &&
+      findCounterweightCollision(
+        state.pointerWorld,
+        state.vertices[state.vertices.length - 1]
+      ));
+  if (counterweight) {
+    recordCounterweightImpact(counterweight);
+    return;
+  }
+
   // Prevent duplicate adjacent vertex
   if (
     state.vertices.length > 0 &&
@@ -635,6 +766,14 @@ canvas.addEventListener('pointermove', (e) => {
   updatePointerWorld(x, y);
 
   if (state.dragVertex !== -1) {
+    const counterweight = findVertexCounterweightCollision(
+      state.dragVertex,
+      state.pointerWorld
+    );
+    if (counterweight) {
+      recordCounterweightImpact(counterweight);
+      return;
+    }
     state.vertices[state.dragVertex] = clampToRestrictedGarden(state.pointerWorld);
     updateReadouts();
     return;
