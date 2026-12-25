@@ -21,6 +21,7 @@ import {
   snapToGrid,
   validateAreaAgainstTarget,
   worldToGridCell,
+  wouldSelfIntersectAfterVertexMove,
   wouldSelfIntersect,
 } from './geometry.js';
 import { createInitialState, screenToWorld } from './state.js';
@@ -406,7 +407,10 @@ function resolveCounterweightCollision(point, reportImpact) {
 }
 
 function isLevelUnlocked(index) {
-  return index === 0 || completedLevels.has(LEVELS[index - 1].id);
+  return Number.isInteger(index) &&
+    index >= 0 &&
+    index < LEVELS.length &&
+    (index === 0 || completedLevels.has(LEVELS[index - 1].id));
 }
 
 function updateLevelProgressButton() {
@@ -469,6 +473,12 @@ function openLevelSelection(returnTo = 'resume') {
 function setGamePaused(paused) {
   gamePaused = paused;
   soundManager.setPaused(paused);
+  if (paused) {
+    pressedKeys.clear();
+    state.dragVertex = -1;
+    state.dragVertexLastWorld = null;
+    state.isPanning = false;
+  }
 }
 
 function openMainMenu() {
@@ -536,6 +546,11 @@ function startLevel(index, resumeAfterStart = true) {
   state.hoveredVertex = -1;
   state.hoveredCell = null;
   state.dragVertex = -1;
+  state.dragVertexLastWorld = null;
+  state.isPanning = false;
+  state.pointerInside = false;
+  state.pointerScreen = { x: 0, y: 0 };
+  state.pointerWorld = { x: 0, y: 0 };
   state.invalidPreview = false;
   state.territory = { cells: [], edges: [] };
   state.particles = [];
@@ -651,10 +666,23 @@ function updatePointerWorld(sx, sy) {
   const raw = screenToWorld(state, sx, sy, engine.width, engine.height);
   state.pointerWorld = state.snapGrid ? snapToGrid(raw, GRID.minorSpacing) : raw;
   state.hoveredCell = worldToGridCell(raw, COURTYARD);
+  const outsideGarden =
+    (state.currentLevelIndex === 1 || state.currentLevelIndex === 2) &&
+    !isWithinRestrictedGarden(state.pointerWorld);
+  const closingPreview =
+    state.vertices.length >= 3 &&
+    distance(state.pointerWorld, state.vertices[0]) <=
+      INTERACTION.closeSnapRadius / state.camera.zoom;
+  const invalidClosingPreview =
+    closingPreview &&
+    (!canClosePolygon(state.vertices).ok ||
+      Boolean(findPolygonCounterweightCollision(state.vertices)));
   state.invalidPreview =
     state.mode === 'draw' &&
     !state.closed &&
-    (wouldSelfIntersect(state.vertices, state.pointerWorld) ||
+    (invalidClosingPreview ||
+      outsideGarden ||
+      wouldSelfIntersect(state.vertices, state.pointerWorld) ||
       Boolean(
         findCounterweightCollision(state.pointerWorld) ||
         (state.vertices.length > 0 &&
@@ -845,6 +873,7 @@ canvas.addEventListener('pointerdown', (e) => {
     );
     if (idx !== -1) {
       state.dragVertex = idx;
+      state.dragVertexLastWorld = { ...state.vertices[idx] };
       canvas.setPointerCapture(e.pointerId);
     }
     return;
@@ -923,15 +952,45 @@ canvas.addEventListener('pointermove', (e) => {
   if (state.challengeFailed) return;
 
   if (state.dragVertex !== -1) {
+    const candidate = clampToRestrictedGarden(state.pointerWorld);
+    const candidateVertices = state.vertices.map((vertex, index) =>
+      index === state.dragVertex ? candidate : vertex
+    );
+    const previousIndex =
+      state.dragVertex > 0
+        ? state.dragVertex - 1
+        : state.closed
+        ? state.vertices.length - 1
+        : -1;
+    const nextIndex =
+      state.dragVertex < state.vertices.length - 1
+        ? state.dragVertex + 1
+        : state.closed
+        ? 0
+        : -1;
+    const tooCloseToNeighbor =
+      (previousIndex !== -1 &&
+        distance(candidate, state.vertices[previousIndex]) < 4) ||
+      (nextIndex !== -1 && distance(candidate, state.vertices[nextIndex]) < 4);
+    const invalidPath = state.closed
+      ? tooCloseToNeighbor || !canClosePolygon(candidateVertices).ok
+      : tooCloseToNeighbor ||
+        wouldSelfIntersectAfterVertexMove(state.vertices, state.dragVertex, candidate);
+    if (invalidPath) {
+      setHint('Edit would make the boundary invalid', true);
+      return;
+    }
+
     const counterweight = findVertexCounterweightCollision(
       state.dragVertex,
-      state.pointerWorld
-    );
+      candidate
+    ) || findCounterweightCollision(candidate, state.dragVertexLastWorld);
     if (counterweight) {
       recordCounterweightImpact(counterweight);
       return;
     }
-    state.vertices[state.dragVertex] = clampToRestrictedGarden(state.pointerWorld);
+    state.vertices[state.dragVertex] = candidate;
+    state.dragVertexLastWorld = { ...candidate };
     updateReadouts();
     return;
   }
@@ -944,12 +1003,11 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
-  if (state.isPanning || state.dragVertex !== -1) {
-    state.isPanning = false;
-    state.dragVertex = -1;
-    if (canvas.hasPointerCapture(e.pointerId)) {
-      canvas.releasePointerCapture(e.pointerId);
-    }
+  state.isPanning = false;
+  state.dragVertex = -1;
+  state.dragVertexLastWorld = null;
+  if (canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
   }
 });
 

@@ -21,6 +21,7 @@ export function createInitialState() {
     hoveredVertex: -1,
     hoveredCell: null,
     dragVertex: -1,
+    dragVertexLastWorld: null,
     isPanning: false,
     panStartScreen: { x: 0, y: 0 },
     panStartCamera: { x: 0, y: 0 },

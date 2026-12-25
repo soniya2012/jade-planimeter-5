@@ -185,6 +185,33 @@ export function wouldSelfIntersect(vertices, candidate) {
   return false;
 }
 
+export function wouldSelfIntersectAfterVertexMove(vertices, index, candidate, closed = false) {
+  if (index < 0 || index >= vertices.length) return true;
+  const movedVertices = vertices.map((vertex, vertexIndex) =>
+    vertexIndex === index ? candidate : vertex
+  );
+  const edgeCount = closed ? movedVertices.length : movedVertices.length - 1;
+
+  for (let firstEdge = 0; firstEdge < edgeCount; firstEdge++) {
+    const firstStart = movedVertices[firstEdge];
+    const firstEnd = movedVertices[(firstEdge + 1) % movedVertices.length];
+    for (let secondEdge = firstEdge + 1; secondEdge < edgeCount; secondEdge++) {
+      if (
+        secondEdge === firstEdge + 1 ||
+        (closed && firstEdge === 0 && secondEdge === edgeCount - 1)
+      ) {
+        continue;
+      }
+
+      const secondStart = movedVertices[secondEdge];
+      const secondEnd = movedVertices[(secondEdge + 1) % movedVertices.length];
+      if (segmentsIntersect(firstStart, firstEnd, secondStart, secondEnd)) return true;
+    }
+  }
+
+  return false;
+}
+
 /**
  * Checks whether closing the polygon back to vertices[0] forms a valid simple polygon.
  */

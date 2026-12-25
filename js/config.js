@@ -58,16 +58,16 @@ export const COURTYARD = {
 
 export const LEVEL_2_GARDEN_BOUNDS = {
   minX: -220,
-  minY: -175,
+  minY: -180,
   maxX: 220,
-  maxY: 175,
+  maxY: 180,
 };
 
 export const LEVEL_3_GARDEN_BOUNDS = {
   minX: -230,
-  minY: -175,
+  minY: -180,
   maxX: 230,
-  maxY: 175,
+  maxY: 180,
 };
 
 export const SPOTLIGHT = {
