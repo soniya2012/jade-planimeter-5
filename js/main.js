@@ -26,6 +26,7 @@ import {
 import { createInitialState, screenToWorld } from './state.js';
 import { Engine } from './engine.js';
 import { renderScene } from './renderer.js';
+import { SoundManager } from './audio.js';
 
 const canvas = document.getElementById('planimeter-canvas');
 const btnDraw = document.getElementById('btn-mode-draw');
@@ -40,6 +41,7 @@ const toggleGrid = document.getElementById('toggle-grid');
 const toggleTerritory = document.getElementById('toggle-territory');
 const toggleSnap = document.getElementById('toggle-snap');
 const toggleArm = document.getElementById('toggle-arm');
+const toggleAudio = document.getElementById('toggle-audio');
 
 const hudCoords = document.getElementById('hud-coords');
 const hudHint = document.getElementById('hud-hint');
@@ -107,6 +109,7 @@ function loadCompletedLevels() {
 const state = createInitialState();
 const completedLevels = loadCompletedLevels();
 const pressedKeys = new Set();
+const soundManager = new SoundManager();
 
 function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
   for (let i = 0; i < count; i++) {
@@ -211,6 +214,7 @@ const engine = new Engine(canvas, {
 
     state.wheelAngleTracer += moved * 0.09 + state.wheelSpinVelocity * dt + dt * 0.18;
     state.wheelAnglePole += moved * 0.03 + state.wheelSpinVelocity * 0.55 * dt + dt * 0.1;
+    soundManager.playMechanism(moved, state.wheelSpinVelocity);
 
     // Emit faint jade sparks when spinning the boundary wheels quickly
     if (Math.abs(state.wheelSpinVelocity) > 1.2 && Math.random() < 0.45) {
@@ -358,6 +362,7 @@ function recordCounterweightImpact(counterweight) {
     state.durability = Math.max(0, state.durability - 5);
     counterweight.lastImpactSeconds = state.obstacleTime;
     updateDurabilityHud();
+    soundManager.playStoneCrack();
   }
   setHint('Counterweight collision: keep the tracer and boundary outside the cracked stone', true);
 }
@@ -528,6 +533,7 @@ function completeCurrentLevel() {
 
   updateLevelProgressButton();
   renderLevelSelection();
+  soundManager.playVictory();
   completionTitle.textContent = `${level.name} complete`;
   completionKicker.textContent = 'LEVEL COMPLETE';
   completionTime.textContent = formatDuration(state.elapsedSeconds);
@@ -936,6 +942,16 @@ toggleSnap.addEventListener('change', (e) => {
 
 toggleArm.addEventListener('change', (e) => {
   state.showArm = e.target.checked;
+});
+
+toggleAudio.addEventListener('change', async (e) => {
+  try {
+    await soundManager.setEnabled(e.target.checked);
+  } catch (error) {
+    e.target.checked = false;
+    console.error('Unable to initialize game audio:', error);
+    setHint('Game audio could not be started in this browser', true);
+  }
 });
 
 // Keyboard Shortcuts & Continuous Controls
