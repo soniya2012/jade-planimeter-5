@@ -44,13 +44,50 @@ const targetAreaInput = document.getElementById('target-area-input');
 const targetAreaUnit = document.getElementById('target-area-unit');
 const targetDelta = document.getElementById('target-delta');
 const validationBadge = document.getElementById('validation-badge');
+const hudTargetArea = document.getElementById('hud-target-area');
+const hudTargetUnit = document.getElementById('hud-target-unit');
+const hudCurrentArea = document.getElementById('hud-current-area');
+const hudCurrentUnit = document.getElementById('hud-current-unit');
+const hudTimer = document.getElementById('hud-timer');
+const hudAttempts = document.getElementById('hud-attempts');
+const hudDurability = document.querySelector('.hud-durability');
+const hudDurabilityValue = document.getElementById('hud-durability-value');
+const hudDurabilityFill = document.getElementById('hud-durability-fill');
+const hudDurabilityTrack = document.querySelector('.hud-durability-track');
 
 const state = createInitialState();
 const pressedKeys = new Set();
 
+function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = speed * (0.35 + Math.random() * 0.9);
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 12,
+      life: 0.45 + Math.random() * 0.45,
+      maxLife: 0.9,
+      size: 1.8 + Math.random() * 2.6,
+      color,
+    });
+  }
+  if (state.particles.length > 220) {
+    state.particles.splice(0, state.particles.length - 220);
+  }
+}
+
 const engine = new Engine(canvas, {
   onUpdate(dt) {
     state.pulsePhase += dt * 3;
+    if (state.timerRunning) {
+      const displayedSecond = Math.floor(state.elapsedTime);
+      state.elapsedTime += dt;
+      if (Math.floor(state.elapsedTime) !== displayedSecond) {
+        updateGameHud();
+      }
+    }
 
     // Smooth keyboard movement (WASD / Arrow keys)
     let moveX = 0;
@@ -108,6 +145,25 @@ const engine = new Engine(canvas, {
 
     state.wheelAngleTracer += moved * 0.09 + state.wheelSpinVelocity * dt + dt * 0.18;
     state.wheelAnglePole += moved * 0.03 + state.wheelSpinVelocity * 0.55 * dt + dt * 0.1;
+
+    // Emit faint jade sparks when spinning the boundary wheels quickly
+    if (Math.abs(state.wheelSpinVelocity) > 1.2 && Math.random() < 0.45) {
+      spawnParticles(state.armTarget.x, state.armTarget.y, 1, '#fbbf24', 55);
+    }
+
+    // Update active particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.exp(-2.8 * dt);
+      p.vy *= Math.exp(-2.8 * dt);
+    }
   },
   onRender(ctx, width, height) {
     renderScene(ctx, width, height, state);
@@ -170,6 +226,9 @@ function updateReadouts() {
   const targetVal = parseFloat(targetAreaInput.value);
   targetAreaUnit.textContent = u.areaLabel;
   const result = validateAreaAgainstTarget(areaVal, targetVal, 0.05);
+  if (result.status === 'match') {
+    state.timerRunning = false;
+  }
 
   validationBadge.className = 'validation-badge';
   if (result.status === 'match') {
@@ -177,15 +236,45 @@ function updateReadouts() {
     validationBadge.classList.add('match');
     const sign = result.delta >= 0 ? '+' : '';
     targetDelta.textContent = `Δ ${sign}${result.delta.toFixed(2)} ${u.areaLabel} (${(result.pctError * 100).toFixed(1)}%)`;
+    if (!state.lastMatched && state.vertices.length >= 3) {
+      state.lastMatched = true;
+      for (const v of state.vertices) {
+        spawnParticles(v.x, v.y, 8, '#fbbf24', 110);
+      }
+    }
   } else if (result.status === 'under' || result.status === 'over') {
+    state.lastMatched = false;
     validationBadge.textContent = result.status === 'under' ? 'Under' : 'Over';
     validationBadge.classList.add(result.status);
     const sign = result.delta >= 0 ? '+' : '';
     targetDelta.textContent = `Δ ${sign}${result.delta.toFixed(2)} ${u.areaLabel} (${(result.pctError * 100).toFixed(1)}%)`;
   } else {
+    state.lastMatched = false;
     validationBadge.textContent = 'Waiting';
     targetDelta.textContent = '±5% tolerance';
   }
+  updateGameHud();
+}
+
+function updateGameHud() {
+  const u = UNITS[state.unit];
+  const targetVal = Number.parseFloat(targetAreaInput.value);
+  const currentArea = polygonArea(state.vertices) / (u.pxPerUnit * u.pxPerUnit);
+  const totalSeconds = Math.floor(state.elapsedTime);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  hudTargetArea.textContent = Number.isFinite(targetVal) ? targetVal.toFixed(2) : '—';
+  hudTargetUnit.textContent = u.areaLabel;
+  hudCurrentArea.textContent = currentArea.toFixed(2);
+  hudCurrentUnit.textContent = u.areaLabel;
+  hudTimer.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  hudAttempts.textContent = String(state.attempts);
+  hudDurabilityValue.textContent = `${state.durability}%`;
+  hudDurabilityFill.style.width = `${state.durability}%`;
+  hudDurabilityTrack.setAttribute('aria-valuenow', String(state.durability));
+  hudDurability.classList.toggle('warning', state.durability <= 30 && state.durability > 0);
+  hudDurability.classList.toggle('depleted', state.durability === 0);
 }
 
 function setMode(mode) {
@@ -196,13 +285,21 @@ function setMode(mode) {
 }
 
 function closePolygon() {
+  if (state.closed) return;
+
   const check = canClosePolygon(state.vertices);
   if (!check.ok) {
+    state.durability = Math.max(0, state.durability - 10);
+    updateGameHud();
     setHint(check.reason, true);
     return;
   }
   state.closed = true;
+  state.attempts += 1;
   state.invalidPreview = false;
+  for (const v of state.vertices) {
+    spawnParticles(v.x, v.y, 7, '#6ee7b7', 95);
+  }
   setHint('Boundary closed • Switch to Edit (E) to adjust vertices', false);
   updateReadouts();
 }
@@ -221,6 +318,12 @@ function clearAll() {
   state.closed = false;
   state.hoveredVertex = -1;
   state.dragVertex = -1;
+  state.elapsedTime = 0;
+  state.timerStarted = false;
+  state.timerRunning = false;
+  state.attempts = 0;
+  state.durability = 100;
+  state.lastMatched = false;
   updateReadouts();
 }
 
@@ -299,6 +402,11 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   state.vertices.push({ x: state.pointerWorld.x, y: state.pointerWorld.y });
+  if (!state.timerStarted) {
+    state.timerStarted = true;
+    state.timerRunning = true;
+  }
+  spawnParticles(state.pointerWorld.x, state.pointerWorld.y, 8, '#6ee7b7', 80);
   setHint(DEFAULT_HINT, false);
   updateReadouts();
 });

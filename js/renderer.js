@@ -47,6 +47,8 @@ export function renderScene(ctx, width, height, state) {
     drawPlanimeterArm(ctx, width, height, state);
   }
 
+  drawParticles(ctx, state.particles);
+
   ctx.restore();
 
   // Foreground drifting blossom petals
@@ -283,20 +285,48 @@ function drawTerritoryCells(ctx, territory) {
 }
 
 function drawTerritoryBoundary(ctx, territory, pulsePhase) {
-  const glow = 0.72 + Math.sin(pulsePhase * 1.2) * 0.18;
+  const glow = 0.72 + Math.sin(pulsePhase * 1.4) * 0.22;
   ctx.save();
-  ctx.strokeStyle = `rgba(212, 175, 55, ${glow.toFixed(2)})`;
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'square';
-  ctx.shadowColor = 'rgba(251, 191, 36, 0.45)';
-  ctx.shadowBlur = 10;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
+  // Outer emerald-gold aura pass
+  ctx.strokeStyle = `rgba(52, 211, 153, ${(glow * 0.45).toFixed(2)})`;
+  ctx.lineWidth = 8;
+  ctx.shadowColor = 'rgba(52, 211, 153, 0.75)';
+  ctx.shadowBlur = 16;
   ctx.beginPath();
   for (const [x1, y1, x2, y2] of territory.edges) {
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
   }
   ctx.stroke();
+
+  // Crisp luminous gold inner core pass
+  ctx.strokeStyle = `rgba(253, 224, 71, ${glow.toFixed(2)})`;
+  ctx.lineWidth = 2.6;
+  ctx.shadowColor = 'rgba(251, 191, 36, 0.8)';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of territory.edges) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawParticles(ctx, particles) {
+  if (!particles || particles.length === 0) return;
+  ctx.save();
+  for (const p of particles) {
+    const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.45 + alpha * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

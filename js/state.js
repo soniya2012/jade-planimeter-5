@@ -42,6 +42,13 @@ export function createInitialState() {
     wheelAngleTracer: 0,
     wheelSpinVelocity: 0,
     manualGoal: null, // set when steering tracer via keyboard
+    particles: [],
+    lastMatched: false,
+    elapsedTime: 0,
+    timerStarted: false,
+    timerRunning: false,
+    attempts: 0,
+    durability: 100,
   };
 }
 

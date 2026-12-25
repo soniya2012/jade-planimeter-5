@@ -40,6 +40,45 @@
     <main class="workspace">
       <section class="canvas-stage" aria-label="Planimeter drafting canvas">
         <canvas id="planimeter-canvas"></canvas>
+        <section class="game-hud" aria-label="Challenge status">
+          <div class="hud-stat">
+            <span class="hud-stat-label">Target area</span>
+            <span class="hud-stat-value" id="hud-target-area">12.00</span>
+            <span class="hud-stat-unit" id="hud-target-unit">cm²</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">Current area</span>
+            <span class="hud-stat-value" id="hud-current-area">0.00</span>
+            <span class="hud-stat-unit" id="hud-current-unit">cm²</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">Time</span>
+            <span class="hud-stat-value" id="hud-timer">00:00</span>
+            <span class="hud-stat-unit">elapsed</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-stat-label">Attempts</span>
+            <span class="hud-stat-value" id="hud-attempts">0</span>
+            <span class="hud-stat-unit">completed</span>
+          </div>
+          <div class="hud-stat hud-durability">
+            <div class="hud-durability-heading">
+              <span class="hud-stat-label">Durability</span>
+              <span class="hud-stat-value" id="hud-durability-value">100%</span>
+            </div>
+            <div
+              class="hud-durability-track"
+              role="progressbar"
+              aria-label="Planimeter durability"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="100"
+            >
+              <span class="hud-durability-fill" id="hud-durability-fill"></span>
+            </div>
+            <span class="hud-stat-unit">instrument condition</span>
+          </div>
+        </section>
         <div class="hud-chip hud-coords" id="hud-coords">x: 0.00 &nbsp; y: 0.00</div>
         <div class="hud-chip hud-hint" id="hud-hint">Click to place vertices &bull; Enter or click first point to close &bull; Drag with middle/right mouse to pan</div>
       </section>
