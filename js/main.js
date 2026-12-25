@@ -157,6 +157,7 @@ const engine = new Engine(canvas, {
       state.obstacleTime += dt;
       if (state.counterweights.length > 0) advanceCounterweights(dt);
     }
+    if (gamePaused) return;
     if (state.challengeStarted && !state.challengeCompleted && !state.challengeFailed) {
       state.elapsedSeconds = Math.min(
         currentLevel().timeLimitSeconds,
@@ -173,7 +174,7 @@ const engine = new Engine(canvas, {
     let moveX = 0;
     let moveY = 0;
     if (pressedKeys.has('arrowleft') || pressedKeys.has('a')) moveX -= 1;
-    if (pressedKeys.has('arrowright') || pressedKeys.has('d') && pressedKeys.has('shift')) moveX += 1;
+    if (pressedKeys.has('arrowright') || pressedKeys.has('d')) moveX += 1;
     if (pressedKeys.has('arrowup') || pressedKeys.has('w')) moveY -= 1;
     if (pressedKeys.has('arrowdown') || pressedKeys.has('s')) moveY += 1;
 
@@ -186,13 +187,14 @@ const engine = new Engine(canvas, {
       state.manualGoal.x += (moveX / len) * speed * dt;
       state.manualGoal.y += (moveY / len) * speed * dt;
       state.manualGoal = clampToRestrictedGarden(state.manualGoal);
-      state.manualGoal = resolveCounterweightCollision(state.manualGoal, true);
+      state.manualGoal = resolveCounterweightCollision(state.manualGoal, state.challengeStarted);
       state.pointerWorld = state.snapGrid
         ? snapToGrid(state.manualGoal, GRID.minorSpacing)
         : { ...state.manualGoal };
       state.hoveredCell = worldToGridCell(state.manualGoal, COURTYARD);
       readoutCell.textContent = state.hoveredCell ? state.hoveredCell.label : '—';
     }
+    if (gamePaused) return;
 
     // Smooth keyboard boundary wheel rotation (Q / R or [ / ])
     let spinInput = 0;
@@ -210,13 +212,17 @@ const engine = new Engine(canvas, {
       : state.vertices.length > 0
       ? state.vertices[state.vertices.length - 1]
       : { x: 0, y: 0 };
-    const goal = resolveCounterweightCollision(clampToRestrictedGarden(rawGoal), true);
+    const goal = resolveCounterweightCollision(
+      clampToRestrictedGarden(rawGoal),
+      state.challengeStarted
+    );
 
     const lerp = 1 - Math.exp(-14 * dt);
     const prevX = state.armTarget.x;
     const prevY = state.armTarget.y;
     state.armTarget.x += (goal.x - state.armTarget.x) * lerp;
     state.armTarget.y += (goal.y - state.armTarget.y) * lerp;
+    if (gamePaused) return;
 
     const dx = state.armTarget.x - prevX;
     const dy = state.armTarget.y - prevY;
@@ -370,6 +376,8 @@ function updateDurabilityHud() {
 }
 
 function recordCounterweightImpact(counterweight) {
+  if (state.challengeFailed || state.challengeCompleted) return;
+  state.challengeStarted = true;
   if (state.obstacleTime - counterweight.lastImpactSeconds >= 0.65) {
     counterweight.impact = 1;
     counterweight.crackLevel = Math.min(1, counterweight.crackLevel + 0.18);
@@ -377,6 +385,10 @@ function recordCounterweightImpact(counterweight) {
     counterweight.lastImpactSeconds = state.obstacleTime;
     updateDurabilityHud();
     soundManager.playStoneCrack();
+    if (state.durability === 0) {
+      failCurrentLevel('durability');
+      return;
+    }
   }
   setHint('Counterweight collision: keep the tracer and boundary outside the cracked stone', true);
 }
@@ -601,6 +613,7 @@ function startLevel(index, resumeAfterStart = true) {
 }
 
 function completeCurrentLevel() {
+  if (state.challengeFailed) return;
   const level = currentLevel();
   const isNewCompletion = !completedLevels.has(level.id);
   completedLevels.add(level.id);
@@ -643,15 +656,17 @@ function completeCurrentLevel() {
   setGamePaused(true);
 }
 
-function failCurrentLevel() {
+function failCurrentLevel(reason = 'time') {
   if (state.challengeFailed || state.challengeCompleted) return;
   state.challengeFailed = true;
   completionSeal.textContent = '!';
   completionSeal.classList.add('failed');
-  completionKicker.textContent = 'TIME EXPIRED';
-  completionTitle.textContent = 'Survey time expired';
-  completionMessage.textContent =
-    `${currentLevel().name} was not completed before the time limit. Replay the level to try again.`;
+  const failureMessage = reason === 'durability'
+    ? 'The planimeter was damaged beyond repair.'
+    : 'The time limit expired before the survey was complete.';
+  completionKicker.textContent = 'SURVEY FAILED';
+  completionTitle.textContent = reason === 'durability' ? 'Planimeter broken' : 'Time expired';
+  completionMessage.textContent = `${currentLevel().name}: ${failureMessage} Replay the level to try again.`;
   completionTime.textContent = formatDuration(state.elapsedSeconds);
   completionAttempts.textContent = String(state.attempts);
   document.querySelector('.completion-stats span').textContent = 'Time';
@@ -732,7 +747,7 @@ function updateReadouts() {
   hudCurrentUnit.textContent = u.areaLabel;
   const result = validateAreaAgainstTarget(areaVal, targetVal, 0.05);
   const wasChallengeCompleted = state.challengeCompleted;
-  state.challengeCompleted = state.closed && result.matched;
+  state.challengeCompleted = !state.challengeFailed && state.closed && result.matched;
 
   validationBadge.className = 'validation-badge';
   if (result.status === 'match') {
@@ -808,6 +823,9 @@ function closePolygon() {
   state.invalidPreview = false;
   state.attempts += 1;
   state.durability = Math.max(0, state.durability - 10);
+  if (state.durability === 0) {
+    failCurrentLevel('durability');
+  }
   for (const v of state.vertices) {
     spawnParticles(v.x, v.y, 7, '#6ee7b7', 95);
   }
@@ -1150,8 +1168,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 
-  if (key === 'd' && !e.shiftKey) setMode('draw');
-  else if (key === 'e') setMode('edit');
+  if (key === 'e') setMode('edit');
   else if (key === 'enter' || key === 'c') {
     e.preventDefault();
     closePolygon();
