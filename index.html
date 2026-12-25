@@ -13,7 +13,7 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <div>
           <h1>Jade Planimeter</h1>
-          <p class="subtitle">Interactive area &amp; perimeter drafting instrument</p>
+          <p class="subtitle">Level 1: Imperial Garden Training</p>
         </div>
       </div>
 
@@ -40,50 +40,51 @@
     <main class="workspace">
       <section class="canvas-stage" aria-label="Planimeter drafting canvas">
         <canvas id="planimeter-canvas"></canvas>
-        <section class="game-hud" aria-label="Challenge status">
+        <div class="challenge-hud" aria-label="Challenge status">
           <div class="hud-stat">
-            <span class="hud-stat-label">Target area</span>
-            <span class="hud-stat-value" id="hud-target-area">12.00</span>
-            <span class="hud-stat-unit" id="hud-target-unit">cm²</span>
+            <span class="hud-stat-label">Target Area</span>
+            <span class="hud-stat-value"><span id="hud-target-area">12.00</span> <span id="hud-target-unit">cm²</span></span>
           </div>
           <div class="hud-stat">
-            <span class="hud-stat-label">Current area</span>
-            <span class="hud-stat-value" id="hud-current-area">0.00</span>
-            <span class="hud-stat-unit" id="hud-current-unit">cm²</span>
+            <span class="hud-stat-label">Current Area</span>
+            <span class="hud-stat-value"><span id="hud-current-area">0.00</span> <span id="hud-current-unit">cm²</span></span>
           </div>
           <div class="hud-stat">
             <span class="hud-stat-label">Time</span>
             <span class="hud-stat-value" id="hud-timer">00:00</span>
-            <span class="hud-stat-unit">elapsed</span>
           </div>
           <div class="hud-stat">
             <span class="hud-stat-label">Attempts</span>
             <span class="hud-stat-value" id="hud-attempts">0</span>
-            <span class="hud-stat-unit">completed</span>
           </div>
           <div class="hud-stat hud-durability">
-            <div class="hud-durability-heading">
-              <span class="hud-stat-label">Durability</span>
-              <span class="hud-stat-value" id="hud-durability-value">100%</span>
-            </div>
-            <div
-              class="hud-durability-track"
+            <span class="hud-stat-label">Durability</span>
+            <span class="hud-stat-value" id="hud-durability">100%</span>
+            <span
+              class="durability-track"
               role="progressbar"
               aria-label="Planimeter durability"
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow="100"
-            >
-              <span class="hud-durability-fill" id="hud-durability-fill"></span>
-            </div>
-            <span class="hud-stat-unit">instrument condition</span>
+            ><span id="hud-durability-fill"></span></span>
           </div>
-        </section>
+        </div>
         <div class="hud-chip hud-coords" id="hud-coords">x: 0.00 &nbsp; y: 0.00</div>
         <div class="hud-chip hud-hint" id="hud-hint">Click to place vertices &bull; Enter or click first point to close &bull; Drag with middle/right mouse to pan</div>
       </section>
 
       <aside class="readout-panel" aria-label="Measurements">
+        <section class="level-card" aria-labelledby="level-title">
+          <div class="level-card-heading">
+            <span class="level-number">LEVEL 1</span>
+            <span class="level-type">Training</span>
+          </div>
+          <h2 id="level-title">Imperial Garden Training</h2>
+          <p>Trace and close a garden plot to match the target area. Place points in Draw mode, then refine them in Edit mode.</p>
+          <p class="level-obstacles"><span aria-hidden="true"></span> Obstacles: <strong>None active</strong></p>
+        </section>
+
         <div class="metric-card primary">
           <span class="metric-label">Area</span>
           <span class="metric-value" id="readout-area">0.00</span>

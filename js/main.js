@@ -30,6 +30,15 @@ const toggleArm = document.getElementById('toggle-arm');
 
 const hudCoords = document.getElementById('hud-coords');
 const hudHint = document.getElementById('hud-hint');
+const hudTargetArea = document.getElementById('hud-target-area');
+const hudTargetUnit = document.getElementById('hud-target-unit');
+const hudCurrentArea = document.getElementById('hud-current-area');
+const hudCurrentUnit = document.getElementById('hud-current-unit');
+const hudTimer = document.getElementById('hud-timer');
+const hudAttempts = document.getElementById('hud-attempts');
+const hudDurability = document.getElementById('hud-durability');
+const hudDurabilityTrack = document.querySelector('.durability-track');
+const hudDurabilityFill = document.getElementById('hud-durability-fill');
 const DEFAULT_HINT =
   'Click to place vertices • Enter or click first point to close • Drag with middle/right mouse to pan';
 const readoutArea = document.getElementById('readout-area');
@@ -44,16 +53,6 @@ const targetAreaInput = document.getElementById('target-area-input');
 const targetAreaUnit = document.getElementById('target-area-unit');
 const targetDelta = document.getElementById('target-delta');
 const validationBadge = document.getElementById('validation-badge');
-const hudTargetArea = document.getElementById('hud-target-area');
-const hudTargetUnit = document.getElementById('hud-target-unit');
-const hudCurrentArea = document.getElementById('hud-current-area');
-const hudCurrentUnit = document.getElementById('hud-current-unit');
-const hudTimer = document.getElementById('hud-timer');
-const hudAttempts = document.getElementById('hud-attempts');
-const hudDurability = document.querySelector('.hud-durability');
-const hudDurabilityValue = document.getElementById('hud-durability-value');
-const hudDurabilityFill = document.getElementById('hud-durability-fill');
-const hudDurabilityTrack = document.querySelector('.hud-durability-track');
 
 const state = createInitialState();
 const pressedKeys = new Set();
@@ -81,12 +80,9 @@ function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
 const engine = new Engine(canvas, {
   onUpdate(dt) {
     state.pulsePhase += dt * 3;
-    if (state.timerRunning) {
-      const displayedSecond = Math.floor(state.elapsedTime);
-      state.elapsedTime += dt;
-      if (Math.floor(state.elapsedTime) !== displayedSecond) {
-        updateGameHud();
-      }
+    if (state.challengeStarted && !state.challengeCompleted) {
+      state.elapsedSeconds += dt;
+      updateTimerHud();
     }
 
     // Smooth keyboard movement (WASD / Arrow keys)
@@ -204,7 +200,8 @@ function updatePointerWorld(sx, sy) {
 
 function updateReadouts() {
   const u = UNITS[state.unit];
-  const areaPx = state.closed ? polygonArea(state.vertices) : 0;
+  const currentAreaPx = polygonArea(state.vertices);
+  const areaPx = state.closed ? currentAreaPx : 0;
   const perimPx = polygonPerimeter(state.vertices, state.closed);
 
   state.territory = state.closed
@@ -225,13 +222,17 @@ function updateReadouts() {
   // Target area validation (shoelace area vs target, ±5% tolerance)
   const targetVal = parseFloat(targetAreaInput.value);
   targetAreaUnit.textContent = u.areaLabel;
+  hudTargetArea.textContent = Number.isFinite(targetVal) && targetVal > 0
+    ? targetVal.toFixed(2)
+    : '—';
+  hudTargetUnit.textContent = u.areaLabel;
+  hudCurrentArea.textContent = (currentAreaPx / (u.pxPerUnit * u.pxPerUnit)).toFixed(2);
+  hudCurrentUnit.textContent = u.areaLabel;
   const result = validateAreaAgainstTarget(areaVal, targetVal, 0.05);
-  if (result.status === 'match') {
-    state.timerRunning = false;
-  }
 
   validationBadge.className = 'validation-badge';
   if (result.status === 'match') {
+    state.challengeCompleted = true;
     validationBadge.textContent = 'Match';
     validationBadge.classList.add('match');
     const sign = result.delta >= 0 ? '+' : '';
@@ -253,28 +254,23 @@ function updateReadouts() {
     validationBadge.textContent = 'Waiting';
     targetDelta.textContent = '±5% tolerance';
   }
-  updateGameHud();
+
+  hudAttempts.textContent = String(state.attempts);
+  hudDurability.textContent = `${state.durability}%`;
+  hudDurabilityTrack.setAttribute('aria-valuenow', String(state.durability));
+  hudDurabilityFill.style.width = `${state.durability}%`;
+  hudDurabilityFill.style.backgroundColor =
+    state.durability <= 30 ? 'var(--danger)' : 'var(--jade-400)';
 }
 
-function updateGameHud() {
-  const u = UNITS[state.unit];
-  const targetVal = Number.parseFloat(targetAreaInput.value);
-  const currentArea = polygonArea(state.vertices) / (u.pxPerUnit * u.pxPerUnit);
-  const totalSeconds = Math.floor(state.elapsedTime);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-
-  hudTargetArea.textContent = Number.isFinite(targetVal) ? targetVal.toFixed(2) : '—';
-  hudTargetUnit.textContent = u.areaLabel;
-  hudCurrentArea.textContent = currentArea.toFixed(2);
-  hudCurrentUnit.textContent = u.areaLabel;
-  hudTimer.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-  hudAttempts.textContent = String(state.attempts);
-  hudDurabilityValue.textContent = `${state.durability}%`;
-  hudDurabilityFill.style.width = `${state.durability}%`;
-  hudDurabilityTrack.setAttribute('aria-valuenow', String(state.durability));
-  hudDurability.classList.toggle('warning', state.durability <= 30 && state.durability > 0);
-  hudDurability.classList.toggle('depleted', state.durability === 0);
+function updateTimerHud() {
+  const totalSeconds = Math.floor(state.elapsedSeconds);
+  const seconds = String(totalSeconds % 60).padStart(2, '0');
+  const minutes = String(Math.floor(totalSeconds / 60) % 60).padStart(2, '0');
+  const hours = Math.floor(totalSeconds / 3600);
+  hudTimer.textContent = hours > 0
+    ? `${String(hours).padStart(2, '0')}:${minutes}:${seconds}`
+    : `${minutes}:${seconds}`;
 }
 
 function setMode(mode) {
@@ -289,14 +285,13 @@ function closePolygon() {
 
   const check = canClosePolygon(state.vertices);
   if (!check.ok) {
-    state.durability = Math.max(0, state.durability - 10);
-    updateGameHud();
     setHint(check.reason, true);
     return;
   }
   state.closed = true;
-  state.attempts += 1;
   state.invalidPreview = false;
+  state.attempts += 1;
+  state.durability = Math.max(0, state.durability - 10);
   for (const v of state.vertices) {
     spawnParticles(v.x, v.y, 7, '#6ee7b7', 95);
   }
@@ -318,12 +313,6 @@ function clearAll() {
   state.closed = false;
   state.hoveredVertex = -1;
   state.dragVertex = -1;
-  state.elapsedTime = 0;
-  state.timerStarted = false;
-  state.timerRunning = false;
-  state.attempts = 0;
-  state.durability = 100;
-  state.lastMatched = false;
   updateReadouts();
 }
 
@@ -402,10 +391,7 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 
   state.vertices.push({ x: state.pointerWorld.x, y: state.pointerWorld.y });
-  if (!state.timerStarted) {
-    state.timerStarted = true;
-    state.timerRunning = true;
-  }
+  state.challengeStarted = true;
   spawnParticles(state.pointerWorld.x, state.pointerWorld.y, 8, '#6ee7b7', 80);
   setHint(DEFAULT_HINT, false);
   updateReadouts();

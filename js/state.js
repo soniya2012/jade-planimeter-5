@@ -44,9 +44,9 @@ export function createInitialState() {
     manualGoal: null, // set when steering tracer via keyboard
     particles: [],
     lastMatched: false,
-    elapsedTime: 0,
-    timerStarted: false,
-    timerRunning: false,
+    challengeStarted: false,
+    challengeCompleted: false,
+    elapsedSeconds: 0,
     attempts: 0,
     durability: 100,
   };
