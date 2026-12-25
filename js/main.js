@@ -1,4 +1,12 @@
-import { COURTYARD, GRID, INTERACTION, LEVELS, UNITS } from './config.js';
+import {
+  COURTYARD,
+  GRID,
+  INTERACTION,
+  LEVELS,
+  LEVEL_2_GARDEN_BOUNDS,
+  SPOTLIGHT,
+  UNITS,
+} from './config.js';
 import {
   canClosePolygon,
   computeTerritory,
@@ -56,6 +64,7 @@ const targetDelta = document.getElementById('target-delta');
 const validationBadge = document.getElementById('validation-badge');
 const levelTitle = document.getElementById('level-title');
 const levelNumber = document.querySelector('.level-number');
+const levelType = document.querySelector('.level-type');
 const levelDescription = document.querySelector('.level-card > p');
 const levelSelectDialog = document.getElementById('level-select-dialog');
 const levelList = document.getElementById('level-list');
@@ -116,6 +125,9 @@ function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
 const engine = new Engine(canvas, {
   onUpdate(dt) {
     state.pulsePhase += dt * 3;
+    if (state.currentLevelIndex === 1) {
+      state.spotlightAngle = (state.spotlightAngle + dt * SPOTLIGHT.rotationSpeed) % (Math.PI * 2);
+    }
     if (state.challengeStarted && !state.challengeCompleted) {
       state.elapsedSeconds += dt;
       updateTimerHud();
@@ -137,6 +149,7 @@ const engine = new Engine(canvas, {
       }
       state.manualGoal.x += (moveX / len) * speed * dt;
       state.manualGoal.y += (moveY / len) * speed * dt;
+      state.manualGoal = clampToRestrictedGarden(state.manualGoal);
       state.pointerWorld = state.snapGrid
         ? snapToGrid(state.manualGoal, GRID.minorSpacing)
         : { ...state.manualGoal };
@@ -153,13 +166,14 @@ const engine = new Engine(canvas, {
     }
 
     // Smoothly track keyboard goal, pointer, or last vertex with the planimeter arm
-    const goal = state.manualGoal
+    const rawGoal = state.manualGoal
       ? state.manualGoal
       : state.pointerInside
       ? state.pointerWorld
       : state.vertices.length > 0
       ? state.vertices[state.vertices.length - 1]
       : { x: 0, y: 0 };
+    const goal = clampToRestrictedGarden(rawGoal);
 
     const lerp = 1 - Math.exp(-14 * dt);
     const prevX = state.armTarget.x;
@@ -218,6 +232,20 @@ function setHint(message, isError = false) {
 
 function currentLevel() {
   return LEVELS[state.currentLevelIndex];
+}
+
+function isWithinRestrictedGarden(point) {
+  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+  return point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
+}
+
+function clampToRestrictedGarden(point) {
+  if (state.currentLevelIndex !== 1) return point;
+  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+  return {
+    x: Math.min(maxX, Math.max(minX, point.x)),
+    y: Math.min(maxY, Math.max(minY, point.y)),
+  };
 }
 
 function isLevelUnlocked(index) {
@@ -305,6 +333,7 @@ function startLevel(index) {
   state.wheelSpinVelocity = 0;
   state.wheelAnglePole = 0;
   state.wheelAngleTracer = 0;
+  state.spotlightAngle = 0;
   state.armTarget = { x: 0, y: 0 };
   resetView();
   setMode('draw');
@@ -314,7 +343,9 @@ function startLevel(index) {
     `Level ${level.number}: ${level.name}`;
   levelNumber.textContent = `LEVEL ${level.number}`;
   levelTitle.textContent = level.name;
-  levelDescription.textContent = level.description;
+  levelType.textContent = index === 1 ? 'Spotlight' : 'Training';
+  levelDescription.textContent =
+    `${level.description} Target area: ${level.targetAreaCm2} cm².`;
   targetAreaInput.disabled = true;
   targetAreaInput.title = 'Each level has a fixed target area.';
   setTargetForCurrentUnit();
@@ -552,6 +583,11 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (state.currentLevelIndex === 1 && !isWithinRestrictedGarden(state.pointerWorld)) {
+    setHint('Stay inside the gold garden boundary to place survey points', true);
+    return;
+  }
+
   if (
     state.vertices.length >= 3 &&
     distance(state.pointerWorld, state.vertices[0]) <=
@@ -599,10 +635,7 @@ canvas.addEventListener('pointermove', (e) => {
   updatePointerWorld(x, y);
 
   if (state.dragVertex !== -1) {
-    state.vertices[state.dragVertex] = {
-      x: state.pointerWorld.x,
-      y: state.pointerWorld.y,
-    };
+    state.vertices[state.dragVertex] = clampToRestrictedGarden(state.pointerWorld);
     updateReadouts();
     return;
   }
@@ -694,6 +727,7 @@ toggleArm.addEventListener('change', (e) => {
 // Keyboard Shortcuts & Continuous Controls
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (levelSelectDialog.open || completionDialog.open) return;
 
   const key = e.key.toLowerCase();
   pressedKeys.add(key);
@@ -704,7 +738,10 @@ window.addEventListener('keydown', (e) => {
 
   if (key === 'd' && !e.shiftKey) setMode('draw');
   else if (key === 'e') setMode('edit');
-  else if (key === 'enter' || key === 'c') closePolygon();
+  else if (key === 'enter' || key === 'c') {
+    e.preventDefault();
+    closePolygon();
+  }
   else if (key === 'escape') clearAll();
   else if (key === '0') resetView();
   else if ((e.ctrlKey || e.metaKey) && key === 'z') {

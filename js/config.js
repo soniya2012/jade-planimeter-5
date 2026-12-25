@@ -56,6 +56,20 @@ export const COURTYARD = {
   tile: GRID.minorSpacing * 2, // 40px jade tiles
 };
 
+export const LEVEL_2_GARDEN_BOUNDS = {
+  minX: -260,
+  minY: -140,
+  maxX: 260,
+  maxY: 140,
+};
+
+export const SPOTLIGHT = {
+  radius: 390,
+  halfAngle: Math.PI / 4,
+  rotationSpeed: 0.55,
+  darkness: 0.82,
+};
+
 export const INTERACTION = {
   vertexRadius: 6,
   hitRadius: 12,
@@ -83,7 +97,7 @@ export const LEVELS = [
     number: 2,
     name: 'Jade Lotus Court',
     targetAreaCm2: 24,
-    description: 'Survey a wider lotus court and match its 24 cm² area.',
+    description: 'Follow the rotating spotlight and keep your survey inside the marked garden boundary.',
   },
   {
     id: 'moon-gate-pavilion',

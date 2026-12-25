@@ -1,5 +1,15 @@
-import { COLORS, COURTYARD, GRID, INTERACTION } from './config.js';
+import {
+  COLORS,
+  COURTYARD,
+  GRID,
+  INTERACTION,
+  LEVEL_2_GARDEN_BOUNDS,
+  SPOTLIGHT,
+} from './config.js';
 import { columnLabel, polygonCentroid, solveTwoBoneIK } from './geometry.js';
+import { worldToScreen } from './state.js';
+
+let spotlightSnapshot = null;
 
 export function renderScene(ctx, width, height, state) {
   ctx.clearRect(0, 0, width, height);
@@ -15,6 +25,9 @@ export function renderScene(ctx, width, height, state) {
   // Tiered stone terrace platforms & jade courtyard floor
   drawStonePlatforms(ctx, state);
   drawJadeTiles(ctx, state);
+  if (state.currentLevelIndex === 1) {
+    drawLevelTwoBoundary(ctx, state);
+  }
 
   if (state.showTerritory && state.closed && state.territory.cells.length > 0) {
     drawTerritoryCells(ctx, state.territory);
@@ -54,9 +67,75 @@ export function renderScene(ctx, width, height, state) {
   // Foreground drifting blossom petals
   drawBlossomPetals(ctx, width, height, state.pulsePhase);
 
+  if (state.currentLevelIndex === 1) {
+    drawRotatingSpotlight(ctx, width, height, state);
+  }
+
   if (state.pointerInside && state.mode === 'draw' && !state.isPanning) {
     drawCrosshair(ctx, width, height, state.pointerScreen);
   }
+}
+
+function drawLevelTwoBoundary(ctx, state) {
+  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+  ctx.save();
+  ctx.setLineDash([10 / state.camera.zoom, 7 / state.camera.zoom]);
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.82)';
+  ctx.lineWidth = 2 / state.camera.zoom;
+  ctx.strokeRect(minX, minY, maxX - minX, maxY - minY);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(253, 230, 138, 0.88)';
+  ctx.font = `${11 / state.camera.zoom}px "JetBrains Mono", Consolas, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('GARDEN SURVEY LIMIT', 0, minY - 7 / state.camera.zoom);
+  ctx.restore();
+}
+
+function drawRotatingSpotlight(ctx, width, height, state) {
+  const canvas = ctx.canvas;
+  if (!spotlightSnapshot) spotlightSnapshot = document.createElement('canvas');
+  if (spotlightSnapshot.width !== canvas.width || spotlightSnapshot.height !== canvas.height) {
+    spotlightSnapshot.width = canvas.width;
+    spotlightSnapshot.height = canvas.height;
+  }
+
+  const snapshotCtx = spotlightSnapshot.getContext('2d');
+  snapshotCtx.drawImage(canvas, 0, 0);
+
+  ctx.save();
+  ctx.fillStyle = `rgba(3, 8, 7, ${SPOTLIGHT.darkness})`;
+  ctx.fillRect(0, 0, width, height);
+
+  const center = worldToScreen(state, 0, 0, width, height);
+  const radius = SPOTLIGHT.radius * state.camera.zoom;
+  const startAngle = state.spotlightAngle - SPOTLIGHT.halfAngle;
+  const endAngle = state.spotlightAngle + SPOTLIGHT.halfAngle;
+
+  ctx.beginPath();
+  ctx.moveTo(center.x, center.y);
+  ctx.arc(center.x, center.y, radius, startAngle, endAngle);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(spotlightSnapshot, 0, 0, width, height);
+
+  const glow = ctx.createRadialGradient(center.x, center.y, 18, center.x, center.y, radius);
+  glow.addColorStop(0, 'rgba(251, 191, 36, 0.06)');
+  glow.addColorStop(1, 'rgba(251, 191, 36, 0.02)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.42)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(center.x, center.y);
+  ctx.lineTo(center.x + Math.cos(startAngle) * radius, center.y + Math.sin(startAngle) * radius);
+  ctx.arc(center.x, center.y, radius, startAngle, endAngle);
+  ctx.lineTo(center.x, center.y);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawImperialBackdrop(ctx, width, height, state) {
