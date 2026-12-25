@@ -16,6 +16,7 @@ import {
   polygonArea,
   polygonPerimeter,
   segmentIntersectsCircle,
+  segmentsWithinDistance,
   snapToGrid,
   validateAreaAgainstTarget,
   worldToGridCell,
@@ -258,12 +259,36 @@ function clampToRestrictedGarden(point) {
 
 function advanceCounterweights(dt) {
   for (const counterweight of state.counterweights) {
+    const previousPosition = { x: counterweight.x, y: counterweight.y };
     const phase = state.obstacleTime * counterweight.speed + counterweight.phase;
     counterweight.x = counterweight.baseX + Math.sin(phase) * counterweight.travelX;
     counterweight.y =
       counterweight.baseY + Math.sin(phase * 0.7 + counterweight.phase) * counterweight.travelY;
     counterweight.impact = Math.max(0, counterweight.impact - dt * 2.2);
+
+    if (findMovingCounterweightBoundaryCollision(previousPosition, counterweight)) {
+      recordCounterweightImpact(counterweight);
+    }
   }
+}
+
+function findMovingCounterweightBoundaryCollision(start, counterweight) {
+  const vertices = state.vertices;
+  const radius = counterweight.collisionRadius;
+
+  if (vertices.length === 1) {
+    return segmentIntersectsCircle(start, counterweight, vertices[0], radius);
+  }
+
+  for (let i = 0; i < vertices.length - 1; i++) {
+    if (segmentsWithinDistance(start, counterweight, vertices[i], vertices[i + 1], radius)) {
+      return true;
+    }
+  }
+
+  return state.closed &&
+    vertices.length > 2 &&
+    segmentsWithinDistance(start, counterweight, vertices[vertices.length - 1], vertices[0], radius);
 }
 
 function findCounterweightCollision(point, start = null) {
@@ -310,10 +335,9 @@ function updateDurabilityHud() {
 }
 
 function recordCounterweightImpact(counterweight) {
-  counterweight.impact = 1;
-  counterweight.crackLevel = Math.min(1, counterweight.crackLevel + 0.18);
-
   if (state.obstacleTime - counterweight.lastImpactSeconds >= 0.65) {
+    counterweight.impact = 1;
+    counterweight.crackLevel = Math.min(1, counterweight.crackLevel + 0.18);
     state.durability = Math.max(0, state.durability - 5);
     counterweight.lastImpactSeconds = state.obstacleTime;
     updateDurabilityHud();

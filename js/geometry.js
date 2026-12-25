@@ -22,6 +22,16 @@ export function segmentIntersectsCircle(start, end, center, radius) {
   return distanceToSegment(center, start, end) <= radius;
 }
 
+export function segmentsWithinDistance(a, b, c, d, radius) {
+  return (
+    segmentsIntersect(a, b, c, d) ||
+    distanceToSegment(a, c, d) <= radius ||
+    distanceToSegment(b, c, d) <= radius ||
+    distanceToSegment(c, a, b) <= radius ||
+    distanceToSegment(d, a, b) <= radius
+  );
+}
+
 /**
  * Signed area using the shoelace formula.
  * Positive for counter-clockwise (in math coords), magnitude is always true area.
