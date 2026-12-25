@@ -5,6 +5,7 @@ import {
   INTERACTION,
   LEVELS,
   LEVEL_2_GARDEN_BOUNDS,
+  LEVEL_3_GARDEN_BOUNDS,
   SPOTLIGHT,
   UNITS,
 } from './config.js';
@@ -244,13 +245,19 @@ function currentLevel() {
 }
 
 function isWithinRestrictedGarden(point) {
-  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+  const bounds = state.currentLevelIndex === 2
+    ? LEVEL_3_GARDEN_BOUNDS
+    : LEVEL_2_GARDEN_BOUNDS;
+  const { minX, minY, maxX, maxY } = bounds;
   return point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
 }
 
 function clampToRestrictedGarden(point) {
-  if (state.currentLevelIndex !== 1) return point;
-  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+  if (state.currentLevelIndex !== 1 && state.currentLevelIndex !== 2) return point;
+  const bounds = state.currentLevelIndex === 2
+    ? LEVEL_3_GARDEN_BOUNDS
+    : LEVEL_2_GARDEN_BOUNDS;
+  const { minX, minY, maxX, maxY } = bounds;
   return {
     x: Math.min(maxX, Math.max(minX, point.x)),
     y: Math.min(maxY, Math.max(minY, point.y)),
@@ -477,7 +484,9 @@ function startLevel(index) {
   levelNumber.textContent = `LEVEL ${level.number}`;
   levelTitle.textContent = level.name;
   levelType.textContent = index === 1 ? 'Spotlight' : index === 2 ? 'Counterweights' : 'Training';
-  levelObstacleStatus.textContent = index === 2 ? '2 moving' : 'None active';
+  levelObstacleStatus.textContent = index === 2
+    ? `${state.counterweights.length} moving`
+    : 'None active';
   levelDescription.textContent =
     `${level.description} Target area: ${level.targetAreaCm2} cm².`;
   targetAreaInput.disabled = true;
@@ -727,7 +736,10 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (state.currentLevelIndex === 1 && !isWithinRestrictedGarden(state.pointerWorld)) {
+  if (
+    (state.currentLevelIndex === 1 || state.currentLevelIndex === 2) &&
+    !isWithinRestrictedGarden(state.pointerWorld)
+  ) {
     setHint('Stay inside the gold garden boundary to place survey points', true);
     return;
   }

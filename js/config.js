@@ -63,6 +63,13 @@ export const LEVEL_2_GARDEN_BOUNDS = {
   maxY: 140,
 };
 
+export const LEVEL_3_GARDEN_BOUNDS = {
+  minX: -240,
+  minY: -130,
+  maxX: 240,
+  maxY: 130,
+};
+
 export const SPOTLIGHT = {
   radius: 390,
   halfAngle: Math.PI / 4,
@@ -92,6 +99,17 @@ export const COUNTERWEIGHTS = [
     phase: Math.PI,
     radius: 24,
     collisionRadius: 34,
+  },
+  {
+    id: 'moon-gate-counterweight',
+    baseX: 0,
+    baseY: 0,
+    travelX: 0,
+    travelY: 96,
+    speed: 0.44,
+    phase: Math.PI / 2,
+    radius: 20,
+    collisionRadius: 30,
   },
 ];
 
@@ -127,9 +145,9 @@ export const LEVELS = [
   {
     id: 'moon-gate-pavilion',
     number: 3,
-    name: 'Moon Gate Pavilion',
+    name: 'Imperial Garden Labyrinth',
     targetAreaCm2: 36,
-    description: 'Avoid the moving cracked-stone counterweights while surveying the pavilion.',
+    description: 'Trace a complex garden plot inside the imperial boundary while avoiding three moving cracked-stone counterweights.',
   },
 ];
 

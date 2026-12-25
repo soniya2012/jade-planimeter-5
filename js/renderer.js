@@ -4,6 +4,7 @@ import {
   GRID,
   INTERACTION,
   LEVEL_2_GARDEN_BOUNDS,
+  LEVEL_3_GARDEN_BOUNDS,
   SPOTLIGHT,
 } from './config.js';
 import { columnLabel, polygonCentroid, solveTwoBoneIK } from './geometry.js';
@@ -25,8 +26,13 @@ export function renderScene(ctx, width, height, state) {
   // Tiered stone terrace platforms & jade courtyard floor
   drawStonePlatforms(ctx, state);
   drawJadeTiles(ctx, state);
-  if (state.currentLevelIndex === 1) {
-    drawLevelTwoBoundary(ctx, state);
+  if (state.currentLevelIndex === 1 || state.currentLevelIndex === 2) {
+    drawGardenBoundary(
+      ctx,
+      state,
+      state.currentLevelIndex === 2 ? LEVEL_3_GARDEN_BOUNDS : LEVEL_2_GARDEN_BOUNDS,
+      state.currentLevelIndex === 2 ? 'IMPERIAL GARDEN LIMIT' : 'GARDEN SURVEY LIMIT'
+    );
   }
 
   if (state.showTerritory && state.closed && state.territory.cells.length > 0) {
@@ -80,8 +86,8 @@ export function renderScene(ctx, width, height, state) {
   }
 }
 
-function drawLevelTwoBoundary(ctx, state) {
-  const { minX, minY, maxX, maxY } = LEVEL_2_GARDEN_BOUNDS;
+function drawGardenBoundary(ctx, state, bounds, label) {
+  const { minX, minY, maxX, maxY } = bounds;
   ctx.save();
   ctx.setLineDash([10 / state.camera.zoom, 7 / state.camera.zoom]);
   ctx.strokeStyle = 'rgba(251, 191, 36, 0.82)';
@@ -92,7 +98,7 @@ function drawLevelTwoBoundary(ctx, state) {
   ctx.font = `${11 / state.camera.zoom}px "JetBrains Mono", Consolas, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText('GARDEN SURVEY LIMIT', 0, minY - 7 / state.camera.zoom);
+  ctx.fillText(label, 0, minY - 7 / state.camera.zoom);
   ctx.restore();
 }
 
