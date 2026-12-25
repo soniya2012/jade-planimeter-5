@@ -7,6 +7,7 @@ export class SoundManager {
     this.musicInterval = 0;
     this.musicStep = 0;
     this.enabled = false;
+    this.paused = false;
     this.lastMechanismSound = 0;
   }
 
@@ -32,8 +33,15 @@ export class SoundManager {
 
     await this.context.resume();
     this.enabled = true;
-    this.masterGain.gain.setTargetAtTime(0.65, this.context.currentTime, 0.12);
+    this.masterGain.gain.setTargetAtTime(this.paused ? 0 : 0.65, this.context.currentTime, 0.12);
     this.startMusic();
+  }
+
+  setPaused(paused) {
+    this.paused = paused;
+    if (this.enabled && this.masterGain && this.context) {
+      this.masterGain.gain.setTargetAtTime(paused ? 0 : 0.65, this.context.currentTime, 0.12);
+    }
   }
 
   startMusic() {
@@ -115,7 +123,7 @@ export class SoundManager {
   }
 
   canPlay() {
-    return this.enabled && this.context && this.context.state === 'running';
+    return this.enabled && !this.paused && this.context && this.context.state === 'running';
   }
 
   playTone(frequency, duration, type, volume, endFrequency = null) {

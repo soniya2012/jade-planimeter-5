@@ -36,6 +36,9 @@ const btnUndo = document.getElementById('btn-undo');
 const btnClear = document.getElementById('btn-clear');
 const btnResetView = document.getElementById('btn-reset-view');
 const btnLevels = document.getElementById('btn-levels');
+const btnPause = document.getElementById('btn-pause');
+const btnRestart = document.getElementById('btn-restart');
+const btnMainMenu = document.getElementById('btn-main-menu');
 const unitSelect = document.getElementById('unit-select');
 const toggleGrid = document.getElementById('toggle-grid');
 const toggleTerritory = document.getElementById('toggle-territory');
@@ -68,6 +71,9 @@ const targetAreaInput = document.getElementById('target-area-input');
 const targetAreaUnit = document.getElementById('target-area-unit');
 const targetDelta = document.getElementById('target-delta');
 const validationBadge = document.getElementById('validation-badge');
+const mainMenuDialog = document.getElementById('main-menu-dialog');
+const instructionsDialog = document.getElementById('instructions-dialog');
+const pauseDialog = document.getElementById('pause-dialog');
 const levelTitle = document.getElementById('level-title');
 const levelNumber = document.querySelector('.level-number');
 const levelType = document.querySelector('.level-type');
@@ -77,11 +83,13 @@ const levelSelectDialog = document.getElementById('level-select-dialog');
 const levelList = document.getElementById('level-list');
 const completionDialog = document.getElementById('level-complete-dialog');
 const completionKicker = completionDialog.querySelector('.dialog-kicker');
+const completionSeal = document.getElementById('completion-seal');
 const completionTitle = document.getElementById('completion-title');
 const completionMessage = document.getElementById('completion-message');
 const completionTime = document.getElementById('completion-time');
 const completionAttempts = document.getElementById('completion-attempts');
 const btnNextLevel = document.getElementById('btn-next-level');
+const btnMenuResume = document.getElementById('btn-menu-resume');
 
 const PROGRESS_STORAGE_KEY = 'jade-planimeter-level-progress';
 
@@ -110,6 +118,9 @@ const state = createInitialState();
 const completedLevels = loadCompletedLevels();
 const pressedKeys = new Set();
 const soundManager = new SoundManager();
+let gamePaused = true;
+let hasStarted = false;
+let levelSelectionReturn = 'resume';
 
 function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
   for (let i = 0; i < count; i++) {
@@ -133,6 +144,7 @@ function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
 
 const engine = new Engine(canvas, {
   onUpdate(dt) {
+    if (gamePaused) return;
     state.pulsePhase += dt * 3;
     if (state.currentLevelIndex === 1) {
       state.spotlightAngle =
@@ -152,6 +164,7 @@ const engine = new Engine(canvas, {
       updateTimerHud();
       if (state.elapsedSeconds >= currentLevel().timeLimitSeconds) {
         failCurrentLevel();
+        return;
       }
     }
 
@@ -442,10 +455,63 @@ function renderLevelSelection() {
   });
 }
 
-function openLevelSelection() {
+function openLevelSelection(returnTo = 'resume') {
+  levelSelectionReturn = returnTo;
+  setGamePaused(true);
+  if (mainMenuDialog.open) mainMenuDialog.close();
+  if (pauseDialog.open) pauseDialog.close();
+  if (instructionsDialog.open) instructionsDialog.close();
   if (completionDialog.open) completionDialog.close();
   renderLevelSelection();
   if (!levelSelectDialog.open) levelSelectDialog.showModal();
+}
+
+function setGamePaused(paused) {
+  gamePaused = paused;
+  soundManager.setPaused(paused);
+}
+
+function openMainMenu() {
+  [instructionsDialog, pauseDialog, levelSelectDialog, completionDialog].forEach((dialog) => {
+    if (dialog.open) dialog.close();
+  });
+  setGamePaused(true);
+  btnMenuResume.hidden = !hasStarted || state.challengeCompleted || state.challengeFailed;
+  if (!mainMenuDialog.open) mainMenuDialog.showModal();
+}
+
+function openPauseMenu() {
+  if (!hasStarted || gamePaused || state.challengeCompleted || state.challengeFailed) return;
+  setGamePaused(true);
+  if (!pauseDialog.open) pauseDialog.showModal();
+}
+
+function resumeGame() {
+  if (state.challengeCompleted || state.challengeFailed) {
+    openMainMenu();
+    return;
+  }
+  [mainMenuDialog, instructionsDialog, pauseDialog, levelSelectDialog].forEach((dialog) => {
+    if (dialog.open) dialog.close();
+  });
+  setGamePaused(false);
+}
+
+function closeLevelSelection() {
+  if (levelSelectDialog.open) levelSelectDialog.close();
+  if (levelSelectionReturn === 'pause' && !state.challengeCompleted && !state.challengeFailed) {
+    setGamePaused(true);
+    if (!pauseDialog.open) pauseDialog.showModal();
+  } else if (levelSelectionReturn === 'main' || !hasStarted) {
+    openMainMenu();
+  } else {
+    resumeGame();
+  }
+}
+
+function openInstructions() {
+  if (mainMenuDialog.open) mainMenuDialog.close();
+  if (!instructionsDialog.open) instructionsDialog.showModal();
 }
 
 function setTargetForCurrentUnit() {
@@ -454,12 +520,16 @@ function setTargetForCurrentUnit() {
   targetAreaInput.value = targetAreaInUnit.toFixed(2);
 }
 
-function startLevel(index) {
+function startLevel(index, resumeAfterStart = true) {
   if (!isLevelUnlocked(index)) return;
-  if (levelSelectDialog.open) levelSelectDialog.close();
-  if (completionDialog.open) completionDialog.close();
+  [mainMenuDialog, instructionsDialog, pauseDialog, levelSelectDialog, completionDialog]
+    .forEach((dialog) => {
+      if (dialog.open) dialog.close();
+    });
 
   state.currentLevelIndex = index;
+  hasStarted = resumeAfterStart;
+  setGamePaused(!resumeAfterStart);
   const level = currentLevel();
   state.vertices = [];
   state.closed = false;
@@ -534,6 +604,8 @@ function completeCurrentLevel() {
   updateLevelProgressButton();
   renderLevelSelection();
   soundManager.playVictory();
+  completionSeal.textContent = '✓';
+  completionSeal.classList.remove('failed');
   completionTitle.textContent = `${level.name} complete`;
   completionKicker.textContent = 'LEVEL COMPLETE';
   completionTime.textContent = formatDuration(state.elapsedSeconds);
@@ -553,11 +625,14 @@ function completeCurrentLevel() {
   }
 
   if (!completionDialog.open) completionDialog.showModal();
+  setGamePaused(true);
 }
 
 function failCurrentLevel() {
   if (state.challengeFailed || state.challengeCompleted) return;
   state.challengeFailed = true;
+  completionSeal.textContent = '!';
+  completionSeal.classList.add('failed');
   completionKicker.textContent = 'TIME EXPIRED';
   completionTitle.textContent = 'Survey time expired';
   completionMessage.textContent =
@@ -568,6 +643,7 @@ function failCurrentLevel() {
   btnNextLevel.hidden = true;
   document.getElementById('btn-replay-level').textContent = 'Replay Level';
   if (!completionDialog.open) completionDialog.showModal();
+  setGamePaused(true);
 }
 
 function updatePointerWorld(sx, sy) {
@@ -906,11 +982,54 @@ btnClose.addEventListener('click', closePolygon);
 btnUndo.addEventListener('click', undoVertex);
 btnClear.addEventListener('click', clearAll);
 btnResetView.addEventListener('click', resetView);
-btnLevels.addEventListener('click', openLevelSelection);
-document.getElementById('btn-close-levels').addEventListener('click', () => {
-  levelSelectDialog.close();
+btnLevels.addEventListener('click', () => openLevelSelection('resume'));
+btnPause.addEventListener('click', openPauseMenu);
+btnRestart.addEventListener('click', () => startLevel(state.currentLevelIndex));
+btnMainMenu.addEventListener('click', openMainMenu);
+document.getElementById('btn-menu-play').addEventListener('click', () => {
+  startLevel(state.currentLevelIndex);
 });
-document.getElementById('btn-completion-levels').addEventListener('click', openLevelSelection);
+btnMenuResume.addEventListener('click', resumeGame);
+document.getElementById('btn-menu-levels').addEventListener('click', () => {
+  openLevelSelection('main');
+});
+document.getElementById('btn-menu-instructions').addEventListener('click', openInstructions);
+document.getElementById('btn-instructions-back').addEventListener('click', openMainMenu);
+document.getElementById('btn-instructions-start').addEventListener('click', () => {
+  startLevel(state.currentLevelIndex);
+});
+document.getElementById('btn-pause-resume').addEventListener('click', resumeGame);
+document.getElementById('btn-pause-restart').addEventListener('click', () => {
+  startLevel(state.currentLevelIndex);
+});
+document.getElementById('btn-pause-levels').addEventListener('click', () => {
+  openLevelSelection('pause');
+});
+document.getElementById('btn-pause-menu').addEventListener('click', openMainMenu);
+document.getElementById('btn-close-levels').addEventListener('click', closeLevelSelection);
+levelSelectDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeLevelSelection();
+});
+pauseDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  resumeGame();
+});
+instructionsDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  openMainMenu();
+});
+mainMenuDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+});
+completionDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  openMainMenu();
+});
+document.getElementById('btn-completion-levels').addEventListener('click', () => {
+  openLevelSelection('main');
+});
+document.getElementById('btn-completion-menu').addEventListener('click', openMainMenu);
 document.getElementById('btn-replay-level').addEventListener('click', () => {
   startLevel(state.currentLevelIndex);
 });
@@ -957,7 +1076,13 @@ toggleAudio.addEventListener('change', async (e) => {
 // Keyboard Shortcuts & Continuous Controls
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (levelSelectDialog.open || completionDialog.open) return;
+  if (
+    mainMenuDialog.open ||
+    instructionsDialog.open ||
+    pauseDialog.open ||
+    levelSelectDialog.open ||
+    completionDialog.open
+  ) return;
   if (state.challengeFailed) return;
 
   const key = e.key.toLowerCase();
@@ -973,7 +1098,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     closePolygon();
   }
-  else if (key === 'escape') clearAll();
+  else if (key === 'escape') {
+    e.preventDefault();
+    openPauseMenu();
+  }
   else if (key === '0') resetView();
   else if ((e.ctrlKey || e.metaKey) && key === 'z') {
     e.preventDefault();
@@ -991,5 +1119,6 @@ window.addEventListener('blur', () => {
 
 // Initialize
 setMode('draw');
-startLevel(0);
+startLevel(0, false);
+openMainMenu();
 engine.start();

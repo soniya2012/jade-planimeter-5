@@ -22,10 +22,13 @@
         <button id="btn-mode-edit" class="btn" title="Move vertices (E)">Edit</button>
         <span class="divider"></span>
         <button id="btn-levels" class="btn" aria-haspopup="dialog">Levels 0/3</button>
+        <button id="btn-pause" class="btn">Pause</button>
+        <button id="btn-restart" class="btn">Restart</button>
+        <button id="btn-main-menu" class="btn">Menu</button>
         <span class="divider"></span>
         <button id="btn-close" class="btn" title="Close polygon (Enter / C)">Close</button>
         <button id="btn-undo" class="btn" title="Undo last vertex (Ctrl+Z)">Undo</button>
-        <button id="btn-clear" class="btn btn-danger" title="Clear canvas (Esc)">Clear</button>
+        <button id="btn-clear" class="btn btn-danger" title="Clear canvas">Clear</button>
         <span class="divider"></span>
         <label class="select-wrap" title="Display units">
           <span>Units</span>
@@ -172,11 +175,69 @@
             <li><kbd>Enter</kbd> Close shape</li>
             <li><kbd>Ctrl+Z</kbd> Undo vertex</li>
             <li><kbd>Scroll</kbd> Zoom</li>
+            <li><kbd>Esc</kbd> Pause survey</li>
           </ul>
         </div>
       </aside>
     </main>
   </div>
+
+  <dialog id="main-menu-dialog" class="game-dialog" aria-labelledby="main-menu-title">
+    <div class="dialog-panel menu-panel">
+      <div class="brand menu-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <p class="dialog-kicker">IMPERIAL SURVEY OFFICE</p>
+          <h2 id="main-menu-title">Jade Planimeter</h2>
+        </div>
+      </div>
+      <p class="dialog-intro">Measure the garden, trace a precise boundary, and master the moving stonework.</p>
+      <div class="menu-actions">
+        <button id="btn-menu-play" class="btn btn-primary">Start Current Level</button>
+        <button id="btn-menu-resume" class="btn" hidden>Resume Survey</button>
+        <button id="btn-menu-levels" class="btn">Level Selection</button>
+        <button id="btn-menu-instructions" class="btn">How to Play</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="instructions-dialog" class="game-dialog" aria-labelledby="instructions-title">
+    <div class="dialog-panel">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-kicker">FIELD GUIDE</p>
+          <h2 id="instructions-title">Survey Instructions</h2>
+        </div>
+      </div>
+      <p class="dialog-intro">Trace a simple closed plot that matches the target area before time runs out.</p>
+      <ul class="instructions-list">
+        <li>Click to place boundary points; click the first point or press Enter to close.</li>
+        <li>Keep the boundary clear of moving cracked-stone counterweights.</li>
+        <li>Use Edit mode to drag points. Avoid crossing edges and stay inside marked garden limits.</li>
+        <li>Complete each level within its time limit to unlock the next challenge.</li>
+        <li>WASD or arrow keys move the tracer; Q/R rotate the wheels; Shift+Scroll spins them.</li>
+        <li>Escape pauses the survey. Use Restart to retry the current level.</li>
+      </ul>
+      <div class="dialog-actions">
+        <button id="btn-instructions-back" class="btn">Back</button>
+        <button id="btn-instructions-start" class="btn btn-primary">Start Survey</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
+    <div class="dialog-panel completion-panel">
+      <p class="dialog-kicker">SURVEY PAUSED</p>
+      <h2 id="pause-title">Take a moment</h2>
+      <p class="dialog-intro">Your timer and obstacles are paused.</p>
+      <div class="dialog-actions">
+        <button id="btn-pause-resume" class="btn btn-primary">Resume Survey</button>
+        <button id="btn-pause-restart" class="btn">Restart Level</button>
+        <button id="btn-pause-levels" class="btn">Level Selection</button>
+        <button id="btn-pause-menu" class="btn">Main Menu</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="level-select-dialog" class="game-dialog" aria-labelledby="level-dialog-title">
     <div class="dialog-panel">
@@ -194,7 +255,7 @@
 
   <dialog id="level-complete-dialog" class="game-dialog" aria-labelledby="completion-title">
     <div class="dialog-panel completion-panel">
-      <div class="completion-seal" aria-hidden="true">&#10003;</div>
+      <div class="completion-seal" aria-hidden="true" id="completion-seal">&#10003;</div>
       <p class="dialog-kicker">LEVEL COMPLETE</p>
       <h2 id="completion-title">Survey complete</h2>
       <p id="completion-message" class="dialog-intro"></p>
@@ -205,6 +266,7 @@
       <div class="dialog-actions">
         <button id="btn-completion-levels" class="btn">Level Select</button>
         <button id="btn-replay-level" class="btn">Replay Level</button>
+        <button id="btn-completion-menu" class="btn">Main Menu</button>
         <button id="btn-next-level" class="btn btn-primary">Next Level</button>
       </div>
     </div>

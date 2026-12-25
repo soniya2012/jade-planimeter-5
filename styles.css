@@ -377,6 +377,45 @@ body {
   padding: 22px;
 }
 
+.menu-panel {
+  padding: 32px;
+}
+
+.menu-brand {
+  align-items: center;
+  gap: 14px;
+}
+
+.menu-brand h2 {
+  margin: 0;
+  font-size: 1.55rem;
+}
+
+.menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.menu-actions .btn {
+  min-height: 42px;
+}
+
+.instructions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 0 0 22px;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.instructions-list li::marker {
+  color: var(--jade-300);
+}
+
 .dialog-header {
   display: flex;
   align-items: flex-start;
@@ -512,6 +551,12 @@ body {
   background: rgba(16, 185, 129, 0.16);
   color: var(--jade-300);
   font-size: 1.6rem;
+}
+
+.completion-seal.failed {
+  border-color: var(--danger);
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--danger);
 }
 
 .completion-stats {
@@ -770,5 +815,9 @@ body {
   .challenge-hud {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 280px;
+  }
+
+  .menu-actions {
+    grid-template-columns: 1fr;
   }
 }
