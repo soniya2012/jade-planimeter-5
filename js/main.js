@@ -1,4 +1,4 @@
-import { COURTYARD, GRID, INTERACTION, UNITS } from './config.js';
+import { COURTYARD, GRID, INTERACTION, LEVELS, UNITS } from './config.js';
 import {
   canClosePolygon,
   computeTerritory,
@@ -22,6 +22,7 @@ const btnClose = document.getElementById('btn-close');
 const btnUndo = document.getElementById('btn-undo');
 const btnClear = document.getElementById('btn-clear');
 const btnResetView = document.getElementById('btn-reset-view');
+const btnLevels = document.getElementById('btn-levels');
 const unitSelect = document.getElementById('unit-select');
 const toggleGrid = document.getElementById('toggle-grid');
 const toggleTerritory = document.getElementById('toggle-territory');
@@ -53,8 +54,43 @@ const targetAreaInput = document.getElementById('target-area-input');
 const targetAreaUnit = document.getElementById('target-area-unit');
 const targetDelta = document.getElementById('target-delta');
 const validationBadge = document.getElementById('validation-badge');
+const levelTitle = document.getElementById('level-title');
+const levelNumber = document.querySelector('.level-number');
+const levelDescription = document.querySelector('.level-card > p');
+const levelSelectDialog = document.getElementById('level-select-dialog');
+const levelList = document.getElementById('level-list');
+const completionDialog = document.getElementById('level-complete-dialog');
+const completionTitle = document.getElementById('completion-title');
+const completionMessage = document.getElementById('completion-message');
+const completionTime = document.getElementById('completion-time');
+const completionAttempts = document.getElementById('completion-attempts');
+const btnNextLevel = document.getElementById('btn-next-level');
+
+const PROGRESS_STORAGE_KEY = 'jade-planimeter-level-progress';
+
+function loadCompletedLevels() {
+  try {
+    const savedProgress = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!savedProgress) return new Set();
+
+    const parsedProgress = JSON.parse(savedProgress);
+    if (!parsedProgress || !Array.isArray(parsedProgress.completed)) {
+      throw new Error('Saved level progress has an invalid format');
+    }
+
+    return new Set(
+      LEVELS
+        .map((level) => level.id)
+        .filter((levelId) => parsedProgress.completed.includes(levelId))
+    );
+  } catch (error) {
+    console.error('Unable to load saved level progress:', error);
+    return new Set();
+  }
+}
 
 const state = createInitialState();
+const completedLevels = loadCompletedLevels();
 const pressedKeys = new Set();
 
 function spawnParticles(x, y, count = 10, color = '#6ee7b7', speed = 90) {
@@ -180,6 +216,151 @@ function setHint(message, isError = false) {
   hudHint.style.color = isError ? '#f87171' : '';
 }
 
+function currentLevel() {
+  return LEVELS[state.currentLevelIndex];
+}
+
+function isLevelUnlocked(index) {
+  return index === 0 || completedLevels.has(LEVELS[index - 1].id);
+}
+
+function updateLevelProgressButton() {
+  btnLevels.textContent = `Levels ${completedLevels.size}/${LEVELS.length}`;
+}
+
+function renderLevelSelection() {
+  levelList.replaceChildren();
+
+  LEVELS.forEach((level, index) => {
+    const isUnlocked = isLevelUnlocked(index);
+    const isComplete = completedLevels.has(level.id);
+    const isCurrent = index === state.currentLevelIndex;
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'level-option';
+    option.disabled = !isUnlocked;
+    option.setAttribute(
+      'aria-label',
+      `Level ${level.number}: ${level.name}, ${isComplete ? 'complete' : isUnlocked ? 'unlocked' : 'locked'}`
+    );
+    if (isCurrent) option.setAttribute('aria-current', 'step');
+
+    const number = document.createElement('span');
+    number.className = 'level-option-number';
+    number.textContent = String(level.number);
+
+    const copy = document.createElement('span');
+    copy.className = 'level-option-copy';
+    const name = document.createElement('strong');
+    name.textContent = level.name;
+    const description = document.createElement('small');
+    description.textContent = `${level.description} Target: ${level.targetAreaCm2} cm².`;
+    copy.append(name, description);
+
+    const status = document.createElement('span');
+    status.className = 'level-option-status';
+    status.textContent = isComplete ? 'Complete' : isUnlocked ? (isCurrent ? 'Current' : 'Unlocked') : 'Locked';
+    if (isComplete) status.classList.add('is-complete');
+    else if (isUnlocked) status.classList.add('is-unlocked');
+
+    option.append(number, copy, status);
+    option.addEventListener('click', () => startLevel(index));
+    levelList.append(option);
+  });
+}
+
+function openLevelSelection() {
+  if (completionDialog.open) completionDialog.close();
+  renderLevelSelection();
+  if (!levelSelectDialog.open) levelSelectDialog.showModal();
+}
+
+function setTargetForCurrentUnit() {
+  const targetAreaPx = currentLevel().targetAreaCm2 * UNITS.cm.pxPerUnit ** 2;
+  const targetAreaInUnit = targetAreaPx / UNITS[state.unit].pxPerUnit ** 2;
+  targetAreaInput.value = targetAreaInUnit.toFixed(2);
+}
+
+function startLevel(index) {
+  if (!isLevelUnlocked(index)) return;
+  if (levelSelectDialog.open) levelSelectDialog.close();
+  if (completionDialog.open) completionDialog.close();
+
+  state.currentLevelIndex = index;
+  state.vertices = [];
+  state.closed = false;
+  state.hoveredVertex = -1;
+  state.hoveredCell = null;
+  state.dragVertex = -1;
+  state.invalidPreview = false;
+  state.territory = { cells: [], edges: [] };
+  state.particles = [];
+  state.elapsedSeconds = 0;
+  state.challengeStarted = false;
+  state.challengeCompleted = false;
+  state.lastMatched = false;
+  state.attempts = 0;
+  state.durability = 100;
+  state.manualGoal = null;
+  state.wheelSpinVelocity = 0;
+  state.wheelAnglePole = 0;
+  state.wheelAngleTracer = 0;
+  state.armTarget = { x: 0, y: 0 };
+  resetView();
+  setMode('draw');
+
+  const level = currentLevel();
+  document.querySelector('.subtitle').textContent =
+    `Level ${level.number}: ${level.name}`;
+  levelNumber.textContent = `LEVEL ${level.number}`;
+  levelTitle.textContent = level.name;
+  levelDescription.textContent = level.description;
+  targetAreaInput.disabled = true;
+  targetAreaInput.title = 'Each level has a fixed target area.';
+  setTargetForCurrentUnit();
+  setHint(DEFAULT_HINT);
+  updateTimerHud();
+  updateReadouts();
+  updateLevelProgressButton();
+}
+
+function completeCurrentLevel() {
+  const level = currentLevel();
+  const isNewCompletion = !completedLevels.has(level.id);
+  completedLevels.add(level.id);
+
+  if (isNewCompletion) {
+    try {
+      localStorage.setItem(
+        PROGRESS_STORAGE_KEY,
+        JSON.stringify({ completed: [...completedLevels] })
+      );
+    } catch (error) {
+      console.error('Unable to save level progress:', error);
+    }
+  }
+
+  updateLevelProgressButton();
+  renderLevelSelection();
+  completionTitle.textContent = `${level.name} complete`;
+  completionTime.textContent = hudTimer.textContent;
+  completionAttempts.textContent = String(state.attempts);
+
+  const nextIndex = state.currentLevelIndex + 1;
+  if (nextIndex < LEVELS.length) {
+    completionMessage.textContent =
+      `Excellent survey. Level ${LEVELS[nextIndex].number}, ${LEVELS[nextIndex].name}, is now unlocked.`;
+    btnNextLevel.textContent = `Next: ${LEVELS[nextIndex].name}`;
+    btnNextLevel.hidden = false;
+  } else {
+    completionMessage.textContent =
+      'All three garden surveys are complete. Your planimeter journey is finished.';
+    btnNextLevel.hidden = true;
+  }
+
+  if (!completionDialog.open) completionDialog.showModal();
+}
+
 function updatePointerWorld(sx, sy) {
   state.pointerScreen = { x: sx, y: sy };
   const raw = screenToWorld(state, sx, sy, engine.width, engine.height);
@@ -229,10 +410,11 @@ function updateReadouts() {
   hudCurrentArea.textContent = (currentAreaPx / (u.pxPerUnit * u.pxPerUnit)).toFixed(2);
   hudCurrentUnit.textContent = u.areaLabel;
   const result = validateAreaAgainstTarget(areaVal, targetVal, 0.05);
+  const wasChallengeCompleted = state.challengeCompleted;
+  state.challengeCompleted = state.closed && result.matched;
 
   validationBadge.className = 'validation-badge';
   if (result.status === 'match') {
-    state.challengeCompleted = true;
     validationBadge.textContent = 'Match';
     validationBadge.classList.add('match');
     const sign = result.delta >= 0 ? '+' : '';
@@ -261,6 +443,10 @@ function updateReadouts() {
   hudDurabilityFill.style.width = `${state.durability}%`;
   hudDurabilityFill.style.backgroundColor =
     state.durability <= 30 ? 'var(--danger)' : 'var(--jade-400)';
+
+  if (state.challengeCompleted && !wasChallengeCompleted) {
+    completeCurrentLevel();
+  }
 }
 
 function updateTimerHud() {
@@ -467,9 +653,21 @@ btnClose.addEventListener('click', closePolygon);
 btnUndo.addEventListener('click', undoVertex);
 btnClear.addEventListener('click', clearAll);
 btnResetView.addEventListener('click', resetView);
+btnLevels.addEventListener('click', openLevelSelection);
+document.getElementById('btn-close-levels').addEventListener('click', () => {
+  levelSelectDialog.close();
+});
+document.getElementById('btn-completion-levels').addEventListener('click', openLevelSelection);
+document.getElementById('btn-replay-level').addEventListener('click', () => {
+  startLevel(state.currentLevelIndex);
+});
+btnNextLevel.addEventListener('click', () => {
+  startLevel(state.currentLevelIndex + 1);
+});
 
 unitSelect.addEventListener('change', (e) => {
   state.unit = e.target.value;
+  setTargetForCurrentUnit();
   updateReadouts();
 });
 
@@ -525,5 +723,5 @@ window.addEventListener('blur', () => {
 
 // Initialize
 setMode('draw');
-updateReadouts();
+startLevel(0);
 engine.start();

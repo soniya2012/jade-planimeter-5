@@ -70,6 +70,30 @@ export const UNITS = {
   m: { label: 'm', areaLabel: 'm²', pxPerUnit: 100 },
 };
 
+export const LEVELS = [
+  {
+    id: 'imperial-garden',
+    number: 1,
+    name: 'Imperial Garden Training',
+    targetAreaCm2: 12,
+    description: 'Trace a garden plot to 12 cm² and practice closing a clean boundary.',
+  },
+  {
+    id: 'jade-lotus-court',
+    number: 2,
+    name: 'Jade Lotus Court',
+    targetAreaCm2: 24,
+    description: 'Survey a wider lotus court and match its 24 cm² area.',
+  },
+  {
+    id: 'moon-gate-pavilion',
+    number: 3,
+    name: 'Moon Gate Pavilion',
+    targetAreaCm2: 36,
+    description: 'Complete the final garden survey with a 36 cm² boundary.',
+  },
+];
+
 export const LOOP = {
   maxDt: 0.05, // seconds, clamps frame spikes
 };

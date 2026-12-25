@@ -43,6 +43,7 @@ export function createInitialState() {
     wheelSpinVelocity: 0,
     manualGoal: null, // set when steering tracer via keyboard
     particles: [],
+    currentLevelIndex: 0,
     lastMatched: false,
     challengeStarted: false,
     challengeCompleted: false,

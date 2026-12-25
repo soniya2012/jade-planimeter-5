@@ -21,6 +21,8 @@
         <button id="btn-mode-draw" class="btn active" title="Draw vertices (D)">Draw</button>
         <button id="btn-mode-edit" class="btn" title="Move vertices (E)">Edit</button>
         <span class="divider"></span>
+        <button id="btn-levels" class="btn" aria-haspopup="dialog">Levels 0/3</button>
+        <span class="divider"></span>
         <button id="btn-close" class="btn" title="Close polygon (Enter / C)">Close</button>
         <button id="btn-undo" class="btn" title="Undo last vertex (Ctrl+Z)">Undo</button>
         <button id="btn-clear" class="btn btn-danger" title="Clear canvas (Esc)">Clear</button>
@@ -171,6 +173,38 @@
       </aside>
     </main>
   </div>
+
+  <dialog id="level-select-dialog" class="game-dialog" aria-labelledby="level-dialog-title">
+    <div class="dialog-panel">
+      <div class="dialog-header">
+        <div>
+          <p class="dialog-kicker">YOUR JOURNEY</p>
+          <h2 id="level-dialog-title">Imperial Garden Trials</h2>
+        </div>
+        <button id="btn-close-levels" class="dialog-close" aria-label="Close level selection">&times;</button>
+      </div>
+      <p class="dialog-intro">Complete each survey to unlock the next garden.</p>
+      <div id="level-list" class="level-list" aria-label="Available levels"></div>
+    </div>
+  </dialog>
+
+  <dialog id="level-complete-dialog" class="game-dialog" aria-labelledby="completion-title">
+    <div class="dialog-panel completion-panel">
+      <div class="completion-seal" aria-hidden="true">&#10003;</div>
+      <p class="dialog-kicker">LEVEL COMPLETE</p>
+      <h2 id="completion-title">Survey complete</h2>
+      <p id="completion-message" class="dialog-intro"></p>
+      <div class="completion-stats">
+        <div><span>Time</span><strong id="completion-time">00:00</strong></div>
+        <div><span>Attempts</span><strong id="completion-attempts">0</strong></div>
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-completion-levels" class="btn">Level Select</button>
+        <button id="btn-replay-level" class="btn">Replay Level</button>
+        <button id="btn-next-level" class="btn btn-primary">Next Level</button>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="js/main.js"></script>
 </body>
